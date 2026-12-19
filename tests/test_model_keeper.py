@@ -27,6 +27,8 @@ class FakeClient:
 
 
 def test_unloads_only_when_cad_running_and_idle(monkeypatch):
+    import shared.vault
+    monkeypatch.setattr(shared.vault, "performance_mode", lambda: False)  # not the real switch
     monkeypatch.setattr(model_keeper, "cad_running", lambda: True)
     assert model_keeper.tick(FakeClient(idle_min=3)) == ["gemma4:e4b"]
     assert model_keeper.tick(FakeClient(idle_min=1)) == []  # recently used: keep

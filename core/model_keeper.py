@@ -30,7 +30,8 @@ def idle_seconds(expires_at: str, now: float, keep_alive_sec: int = KEEP_ALIVE_S
 
 
 def tick(client: httpx.Client) -> list[str]:
-    if not cad_running():
+    from shared.vault import performance_mode
+    if not (cad_running() or performance_mode()):
         return []
     unloaded = []
     for m in client.get(f"{OLLAMA}/api/ps", timeout=5).json().get("models", []):
@@ -38,7 +39,7 @@ def tick(client: httpx.Client) -> list[str]:
             client.post(f"{OLLAMA}/api/generate", json={"model": m["name"], "keep_alive": 0},
                         timeout=30)
             unloaded.append(m["name"])
-            log.info("unloaded %s to free VRAM for CAD", m["name"])
+            log.info("unloaded %s to free VRAM (CAD open or performance mode)", m["name"])
     return unloaded
 
 

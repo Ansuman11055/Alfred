@@ -41,7 +41,7 @@ def attach(hwnd: int) -> str:
     if child_workerw:  # Windows 11 24H2 and later
         icons = win32gui.FindWindowEx(progman, 0, "SHELLDLL_DefView", None)
         win32gui.SetParent(hwnd, progman)
-        flags = win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW
+        flags = win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW | win32con.SWP_FRAMECHANGED
         win32gui.SetWindowPos(hwnd, icons, 0, 0, w, h, flags)  # just below the icons
         win32gui.SetWindowPos(child_workerw, hwnd, 0, 0, 0, 0,
                               win32con.SWP_NOACTIVATE | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
@@ -56,7 +56,7 @@ def attach(hwnd: int) -> str:
     if not found or not found[0]:
         raise RuntimeError("could not find the desktop wallpaper layer")
     win32gui.SetParent(hwnd, found[0])
-    win32gui.SetWindowPos(hwnd, 0, 0, 0, w, h, win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW)
+    win32gui.SetWindowPos(hwnd, 0, 0, 0, w, h, win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW | win32con.SWP_FRAMECHANGED)
     return "workerw (classic)"
 
 

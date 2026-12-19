@@ -30,7 +30,7 @@ from psutil import NoSuchProcess, Process, sensors_battery
 
 from shared import reminders, tasks
 from shared.schemas.events import AssistantState, VoiceEvent
-from shared.vault import vault_dir
+from shared.vault import performance_mode, vault_dir
 from voice_daemon import checkin, schedule
 from voice_daemon.approvals import decide, question
 from voice_daemon.away import summary as away_summary
@@ -39,6 +39,7 @@ from voice_daemon.clap import ClapDetector
 from voice_daemon.dictation import spoken_text, type_text
 from voice_daemon.lines import say as phrase
 from voice_daemon.stt import Transcriber
+from voice_daemon import performance
 from voice_daemon.tts import Speaker, chime, thinking
 from voice_daemon.voice_id import VoiceId
 
@@ -332,6 +333,11 @@ class VoiceDaemon:
             self.speaker.say(phrase("stopped"))
             self.drain()
             return self.listen(follow_up=True)
+        if (perf := performance.wanted(text)) is not None:
+            performance.set_mode(perf)
+            self.speaker.say(phrase("perf_on" if perf else "perf_off"))
+            self.drain()
+            return self.standby()
         if HOLO_CLOSE.search(text) and hologram_open():
             from core.tools.whiteboard import HologramTool
             HologramTool().execute(action="close")
@@ -562,6 +568,9 @@ class VoiceDaemon:
                 text, _ = self.stt(pcm, hint="Alfred." if self.woken_once else "Wake up, Alfred.")
                 if KILL.search(text):
                     return self.hard_kill("regex")
+                if performance_mode() and performance.wanted(text) is False and self.is_user(pcm):
+                    log.info("heard on standby: %s", text)  # "normal mode" alone, no wake word needed
+                    return self.act(text, pcm)
                 named = WAKE_PHRASE.search(text) or (self.woken_once and NAME.search(text)
                                                      and not STAND_DOWN.search(text))
                 if named and self.is_user(pcm):

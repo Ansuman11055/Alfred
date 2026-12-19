@@ -159,7 +159,10 @@ def find_window(pid: int, timeout: float = 20) -> int | None:
 def show_wallpaper(job) -> subprocess.Popen:
     w, h = wallpaper.screen_size()
     edge = subprocess.Popen([
-        edge_path(), f"--app=http://127.0.0.1:{PORT}/", f"--user-data-dir={vault_dir() / 'hud' / 'edge-profile'}",
+        # Kiosk full screen: no title bar and no "exit full screen" bubble (an --app window draws
+        # its own title bar; --start-fullscreen shows the bubble).
+        edge_path(), "--kiosk", f"http://127.0.0.1:{PORT}/", "--edge-kiosk-type=fullscreen",
+        f"--user-data-dir={vault_dir() / 'hud' / 'edge-profile'}",
         "--edge-skip-compat-layer-relaunch",  # keep this process as the browser, so the job holds it
         "--no-first-run", "--hide-crash-restore-bubble", "--disable-sync", "--no-default-browser-check",
         "--window-position=0,0", f"--window-size={w},{h}",

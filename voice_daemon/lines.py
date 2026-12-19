@@ -5,6 +5,8 @@ import random
 LINES = {
     "online": ["Alfred online, sir.", "At your service, sir.", "Systems are up. Good to see you, sir."],
     "shutdown": ["Shutting down, sir.", "Powering down. Good night, sir.", "Very well. Shutting down."],
+    "perf_on": ["Performance mode, sir. The HUD is off and the GPU is yours. Say normal mode to bring it back."],
+    "perf_off": ["Back to normal, sir.", "Normal mode, sir. The HUD is back."],
     "holo_closed": ["Closed, sir.", "Hologram closed.", "Done, sir."],
     "stand_down": ["Very good, sir.", "Standing down.", "As you wish, sir."],
     "no_typing": ["I won't type into a terminal, sir.", "Not into a command window, sir."],

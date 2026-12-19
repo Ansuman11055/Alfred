@@ -9,6 +9,13 @@ def vault_dir() -> Path:
     return Path(os.environ.get("OPENJARVIS_HOME") or Path.home() / ".openjarvis")
 
 
+PERF_FLAG = vault_dir() / "performance_mode"  # exists while performance mode is on
+
+
+def performance_mode() -> bool:
+    return PERF_FLAG.exists()
+
+
 DEFAULT_SETTINGS = Path(__file__).resolve().parents[1] / "core" / "config" / "alfred.toml"
 
 
