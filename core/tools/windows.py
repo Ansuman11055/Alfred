@@ -40,14 +40,13 @@ def visible_windows() -> list[tuple[int, str]]:
 
 
 def find(part: str) -> int:
-    """The one window whose title contains part (case-insensitive); otherwise a clear error."""
+    """The window whose title contains part (case-insensitive). With several (two Chrome
+    windows), the one nearest the front: the one the user last used."""
     part = part.strip().lower()
-    hits = [(h, t) for h, t in visible_windows() if part and part in t.lower()]
+    hits = [h for h, t in visible_windows() if part and part in t.lower()]  # EnumWindows: front first
     if not hits:
         raise LookupError(f"No open window has '{part}' in its title.")
-    if len(hits) > 1 and len({t for _, t in hits}) > 1:
-        raise LookupError("More than one window matches; which one? " + "; ".join(t for _, t in hits[:8]))
-    return hits[0][0]
+    return hits[0]
 
 
 def bring_to_front(hwnd: int) -> None:
@@ -141,14 +140,22 @@ class ArrangeWindowTool(_WindowTool):
 
 @ToolRegistry.register("close_window")
 class CloseWindowTool(_WindowTool):
-    name, params = "close_window", {"title": TITLE}
-    description = ("Close a window the normal way (the app can still ask to save). The user is "
+    name = "close_window"
+    params: ClassVar[dict] = {"title": TITLE, "tab": {
+        "type": "boolean", "description": "true: close only the current tab (browser, editor) with Ctrl+W."}}
+    description = ("Close a window the normal way (the app can still ask to save), or with tab=true "
+                   "only its current tab. Browser titles end in 'Brave' or 'Google Chrome'. The user is "
                    "always asked first.")
 
     def execute(self, **p: Any) -> ToolResult:
         def go():
             hwnd = find(p.get("title", ""))
             title = win32gui.GetWindowText(hwnd)
+            if p.get("tab"):
+                bring_to_front(hwnd)
+                for key, up in ((win32con.VK_CONTROL, 0), (ord("W"), 0), (ord("W"), 2), (win32con.VK_CONTROL, 2)):
+                    win32api.keybd_event(key, 0, up, 0)  # 2 = KEYEVENTF_KEYUP
+                return f"Closed the current tab of {title}"
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
             return f"Asked {title} to close"
         return run(self.name, go)

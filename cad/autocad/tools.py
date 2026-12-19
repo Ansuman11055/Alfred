@@ -1,6 +1,7 @@
 """Alfred's AutoCAD tools. Headless ones write a new .dxf (never overwriting) plus an .svg preview
 into ~/CAD_Projects and return verification data (DXF audit, entity count, layers, extents)."""
 import json
+from dataclasses import asdict
 import re
 from pathlib import Path
 from typing import Any
@@ -38,7 +39,9 @@ def verify(doc: Drawing) -> dict:
             "extents_mm": [round(ext.size.x), round(ext.size.y)]}
 
 
-def save(doc: Drawing, name: str) -> CadArtifactResult:
+def save(doc: Drawing, name: str, model: dict | None = None) -> CadArtifactResult:
+    """Save the .dxf and its .svg preview; `model` (kind + dimensions) goes beside them as
+    .model.json so the HUD can show the member as a 3D hologram."""
     check = verify(doc)
     path = free_path(name)
     doc.saveas(path)
@@ -50,6 +53,8 @@ def save(doc: Drawing, name: str) -> CadArtifactResult:
     a3 = layout.Page(420, 297, layout.Units.mm, margins=layout.Margins.all(10))
     preview.write_text(backend.get_string(a3, settings=layout.Settings(fit_page=True)),
                        encoding="utf-8")
+    if model:
+        path.with_suffix(".model.json").write_text(json.dumps(model), encoding="utf-8")
     return CadArtifactResult(adapter_id="autocad", success=check["dxf_audit_errors"] == 0,
                              artifact_paths=[str(path)], preview_path=str(preview),
                              preview_kind="svg", verification=check)
@@ -106,13 +111,16 @@ class DrawBeamTool(BaseTool):
         )
 
     def execute(self, **p: Any) -> ToolResult:
-        return reply("cad_draw_beam", lambda: save(draw_beam(Beam(
-            span=num(p, "span_m") * 1000, b=num(p, "width_mm"), D=num(p, "depth_mm"),
-            cover=num(p, "cover_mm", 25),
-            bottom=(int(num(p, "bottom_bars", 3)), num(p, "bottom_dia_mm", 16)),
-            top=(int(num(p, "top_bars", 2)), num(p, "top_dia_mm", 12)),
-            stirrup=(num(p, "stirrup_dia_mm", 8), num(p, "stirrup_spacing_mm", 150)),
-            support=num(p, "support_mm", 230))), p.get("name") or "beam"))
+        def make():
+            beam = Beam(
+                span=num(p, "span_m") * 1000, b=num(p, "width_mm"), D=num(p, "depth_mm"),
+                cover=num(p, "cover_mm", 25),
+                bottom=(int(num(p, "bottom_bars", 3)), num(p, "bottom_dia_mm", 16)),
+                top=(int(num(p, "top_bars", 2)), num(p, "top_dia_mm", 12)),
+                stirrup=(num(p, "stirrup_dia_mm", 8), num(p, "stirrup_spacing_mm", 150)),
+                support=num(p, "support_mm", 230))
+            return save(draw_beam(beam), p.get("name") or "beam", {"kind": "beam", **asdict(beam)})
+        return reply("cad_draw_beam", make)
 
 
 @ToolRegistry.register("cad_draw_footing")
@@ -146,8 +154,9 @@ class DrawFootingTool(BaseTool):
     def execute(self, **p: Any) -> ToolResult:
         def make():
             bars = (num(p, "bar_dia_mm", 12), num(p, "bar_spacing_mm", 150))
-            return save(draw_footing(Footing(
+            f = Footing(
                 L=num(p, "length_m") * 1000, B=num(p, "width_m") * 1000, D=num(p, "thickness_mm"),
                 col_a=num(p, "column_a_mm"), col_b=num(p, "column_b_mm"),
-                cover=num(p, "cover_mm", 50), bars_x=bars, bars_y=bars)), p.get("name") or "footing")
+                cover=num(p, "cover_mm", 50), bars_x=bars, bars_y=bars)
+            return save(draw_footing(f), p.get("name") or "footing", {"kind": "footing", **asdict(f)})
         return reply("cad_draw_footing", make)

@@ -153,7 +153,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function waveFrame(now) {
   requestAnimationFrame(waveFrame);
   const fps = data.covered ? 0 : state === "standby" ? config?.fps.standby ?? 5 : config?.fps.active ?? 30;
-  if (!fps || now - wlast < 1000 / fps) return;
+  if (!fps || now - wlast < 1000 / fps - 1) return;  // 1 ms slack: frame timing jitters
   wt += reduce ? 0 : Math.min((now - wlast) / 1000, .25) * 3.6; wlast = now;
   const [amp, color] = look(), N = 120;
   wctx.clearRect(0, 0, ww, wh);
@@ -182,8 +182,13 @@ function hologram() {
     art.innerHTML = `<div class="board">${c.lines.map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
     $("holoCheck").textContent = "From Alfred's explanation";
   } else if (c.kind === "drawing") {
-    $("holoKind").textContent = "AUTOCAD DRAWING";
-    art.innerHTML = `<img alt="" src="${esc(c.url)}?t=${c.mtime}">`;
+    if (c.model && window.holoModel) {  // beam or footing: a 3D model from the drawing's dimensions
+      $("holoKind").textContent = `3D ${c.model.kind.toUpperCase()} · AUTOCAD DRAWING`;
+      stopFrame = window.holoModel(art, c.model);
+    } else {
+      $("holoKind").textContent = "AUTOCAD DRAWING";
+      art.innerHTML = `<img alt="" src="${esc(c.url)}?t=${c.mtime}">`;
+    }
     $("holoCheck").textContent = "Saved in CAD_Projects · verify against the codes before use";
   } else {
     const f = c.frame;
@@ -196,7 +201,7 @@ function hologram() {
 
 // ---- start --------------------------------------------------------------------------------
 fetch("config.json").then(r => r.json()).then(c => {
-  config = c; render(); applyState(); clock(); setInterval(clock, 1000);
+  config = c; window.Reactor?.quality(c.quality); render(); applyState(); clock(); setInterval(clock, 1000);
   requestAnimationFrame(waveFrame);
   const source = new EventSource("events");
   source.onmessage = e => {

@@ -8,6 +8,10 @@ latitude = 51.50853
 longitude = -0.12574
 timezone = "Europe/London"
 
+[apps]
+# Browser Alfred opens for searches and web pages: "brave.exe", "chrome.exe", or "" for Windows' default.
+browser = ""
+
 [brief]
 # Google News RSS: free, no key. Top 3 headlines from each.
 feeds = [

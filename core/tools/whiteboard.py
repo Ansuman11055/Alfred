@@ -75,7 +75,7 @@ def pick_design(name: str):
     from cad import PROJECTS
     if not PROJECTS.exists():
         return None
-    key = name.lower().replace(" ", "")
+    key = name.lower().replace(" ", "").replace("_", "")  # "beam 6m", "Beam_6m" -> beam6m
     files = [f for pattern in ("*.svg", "*.std.frame.json") for f in PROJECTS.glob(pattern)
              if key in f.name.lower().replace(" ", "").replace("_", "")]
     return max(files, key=lambda f: f.stat().st_mtime, default=None)

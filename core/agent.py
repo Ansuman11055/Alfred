@@ -4,7 +4,6 @@ import dataclasses
 import json
 import re
 import threading
-import webbrowser
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote_plus
@@ -97,7 +96,8 @@ def show_searches(executor: Any) -> None:
                 query = ""
             if query:
                 # A page to watch, not the engine Alfred reads: you.com's own site is closed to new users.
-                webbrowser.open_new_tab("https://www.google.com/search?q=" + quote_plus(query))
+                from core.tools.open_app import open_url
+                open_url("https://www.google.com/search?q=" + quote_plus(query))
         heading = HUD_HEADINGS.get(tool_call.name)
         if heading:  # the user wants to see on the HUD what Alfred is looking up
             try:

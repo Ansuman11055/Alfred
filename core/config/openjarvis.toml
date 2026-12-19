@@ -148,3 +148,7 @@ enabled = "memory_manage,list_folder,make_folder,move_item,delete_item,list_wind
 [analytics]
 enabled = false
 choice_recorded = true
+
+[speech]
+# Off: the voice daemon has its own Whisper. Left on, the server loads a second copy at start-up.
+backend = "off"

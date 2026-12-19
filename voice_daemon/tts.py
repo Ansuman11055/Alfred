@@ -15,9 +15,19 @@ class Speaker:
     def __init__(self, voice_path=VOICE) -> None:
         self.voice = PiperVoice.load(str(voice_path))
         self._stop = threading.Event()
+        self._lock = threading.Lock()  # one voice at a time: "Approved, sir" and the reply take turns
+        self._gen = 0  # bumped by stop(), so lines still waiting for their turn are dropped too
 
     def say(self, text: str) -> bool:
-        """Speak and block until done. Returns False if interrupted by stop()."""
+        """Speak and block until done (after any line already playing). Returns False if
+        interrupted by stop()."""
+        gen = self._gen
+        with self._lock:
+            if gen != self._gen:  # stopped while waiting
+                return False
+            return self._play(text)
+
+    def _play(self, text: str) -> bool:
         self._stop.clear()
         stream = None
         try:
@@ -37,6 +47,7 @@ class Speaker:
                 stream.close()
 
     def stop(self) -> None:
+        self._gen += 1
         self._stop.set()
 
 

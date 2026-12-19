@@ -27,6 +27,9 @@ def attach(hwnd: int) -> str:
     progman = win32gui.FindWindow("Progman", None)
     win32gui.SendMessageTimeout(progman, SPAWN_WORKERW, 0xD, 0x1, win32con.SMTO_NORMAL, 1000)
     w, h = screen_size()
+    # The taskbar only drops a window's button when it is hidden while its style changes;
+    # both branches below show it again.
+    win32gui.ShowWindow(hwnd, win32con.SW_HIDE)
     style = win32gui.GetWindowLong(hwnd, win32con.GWL_STYLE)
     style = (style & ~(win32con.WS_CAPTION | win32con.WS_THICKFRAME | win32con.WS_POPUP
                        | win32con.WS_SYSMENU | win32con.WS_MINIMIZEBOX | win32con.WS_MAXIMIZEBOX)) | win32con.WS_CHILD

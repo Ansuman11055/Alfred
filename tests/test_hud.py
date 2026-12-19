@@ -59,3 +59,14 @@ def test_hologram_shows_the_asked_design_then_closes(tmp_path, monkeypatch):
     assert whiteboard.HologramTool().execute(action="close").success
     assert telemetry.latest_cad() is None
     assert not whiteboard.HologramTool().execute(action="show", name="slab S9").success
+
+
+def test_a_drawing_with_dimensions_becomes_a_3d_model(tmp_path, monkeypatch):
+    import cad
+    from cad.autocad.tools import DrawBeamTool
+    monkeypatch.setattr(cad, "PROJECTS", tmp_path)
+    monkeypatch.setattr("cad.autocad.tools.PROJECTS", tmp_path, raising=False)
+    monkeypatch.setattr(telemetry, "vault_dir", lambda: tmp_path / "vault")
+    assert DrawBeamTool().execute(span_m=6, width_mm=250, depth_mm=500, name="B9").success
+    got = telemetry.latest_cad()
+    assert got["model"]["kind"] == "beam" and got["model"]["span"] == 6000 and got["model"]["bottom"] == [3, 16]

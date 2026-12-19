@@ -92,6 +92,14 @@ async def follow_bus() -> None:
 app = FastAPI()
 
 
+@app.middleware("http")
+async def no_cache(request, call_next):
+    """The wallpaper browser must never show an old copy of the HUD after an update."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/events")
 async def events():
     async def stream():

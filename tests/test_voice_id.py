@@ -15,4 +15,14 @@ def test_user_accepted_alfreds_own_voice_rejected():
     from piper_tts import PiperVoice
     pv = PiperVoice.load(str(V.vault_dir() / "voices" / "piper" / "alfred.onnx"))
     his = np.concatenate([c.audio_int16_array for c in pv.synthesize("Approve.")]) / 32768
-    assert float(vid.embed(his, pv.config.sample_rate) @ vid.me) < V.THRESHOLD
+    assert float(np.max(vid.me @ vid.embed(his, pv.config.sample_rate))) < V.THRESHOLD
+
+
+def test_a_phrase_matches_the_clips_from_its_own_mic():
+    vid = object.__new__(V.VoiceId)
+    head, laptop = np.eye(4)[0], np.eye(4)[1]  # two mics give two different voice prints
+    vid.me = np.array([head, head, head, laptop, laptop, laptop])
+    vid.embed = lambda audio: laptop
+    assert vid.score(None) > 0.99  # the laptop clips vouch for a laptop phrase
+    vid.embed = lambda audio: np.eye(4)[2]
+    assert vid.score(None) < 0.01

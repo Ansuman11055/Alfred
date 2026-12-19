@@ -27,7 +27,7 @@ class VoiceId:
         self.ex = sherpa_onnx.SpeakerEmbeddingExtractor(
             sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODEL), num_threads=2))
         if ENROLLED.exists():
-            self.me = np.load(ENROLLED)
+            self.me = np.atleast_2d(np.load(ENROLLED))  # one row per recording (older files: one mean)
         elif clips := sorted(SAMPLES.glob("*.wav")):
             self.me = self.enroll(clips)
         else:
@@ -46,8 +46,7 @@ class VoiceId:
             with wave.open(str(p)) as w:
                 pcm = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768
                 embs.append(self.embed(pcm, w.getframerate()))
-        me = np.mean(embs, 0)
-        me /= np.linalg.norm(me)
+        me = np.array(embs)  # kept per clip: a headset and the laptop mic sound different
         np.save(ENROLLED, me)
         log.info("learned the user's voice from %d clips", len(clips))
         return me
@@ -56,7 +55,9 @@ class VoiceId:
         """Similarity to the user's voice, or None when voice ID is off."""
         if self.me is None:
             return None
-        return float(self.embed(audio) @ self.me)
+        # The best 3 matches: a phrase only has to sound like the clips from the same mic.
+        sims = np.sort(self.me @ self.embed(audio))[::-1]
+        return float(np.mean(sims[:3]))
 
     def __call__(self, audio: np.ndarray) -> bool:
         """16 kHz mono float32 -> is it the user? True when voice ID is off (missing model or clips)."""

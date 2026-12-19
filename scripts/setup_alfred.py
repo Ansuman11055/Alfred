@@ -1,6 +1,7 @@
 """First-run setup for a new Alfred install. Safe to re-run.
 
-    uv run python scripts/setup_alfred.py
+    uv run python scripts/setup_alfred.py           (everything)
+    uv run python scripts/setup_alfred.py --voice   (only record voice clips, e.g. on another mic)
 
 1. Your city -> weather, morning brief, reminders and calendar use its location and time zone.
 2. Ten recordings of "Wake up, Alfred" -> voice ID, so only your voice wakes him and approves actions.
@@ -86,6 +87,9 @@ def check_models() -> None:
 
 
 if __name__ == "__main__":
+    if "--voice" in sys.argv:  # only (re)record voice ID clips, e.g. on a new microphone
+        record_voice()
+        sys.exit()
     print("Alfred setup. Press Enter to keep the value in [brackets].\n")
     set_location()
     record_voice()

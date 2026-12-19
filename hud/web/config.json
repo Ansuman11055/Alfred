@@ -1,5 +1,5 @@
 {
-  "_help": "Alfred HUD MK II layout. Panels are named functions in app.js (PANELS); list them in a column to show them. viewer_seconds: how long the hologram stays open. fps: how often the core redraws.",
+  "_help": "Alfred HUD MK II layout. Panels are named functions in app.js (PANELS); list them in a column to show them. viewer_seconds: how long the hologram stays open. fps: how often the core redraws. quality (experimental): pixel_ratio = 3D sharpness (1 = screen), bloom_scale = glow resolution; delete \"quality\" to roll back.",
   "agents": [
     "ALFRED",
     "SCOUT",
@@ -26,7 +26,11 @@
   ],
   "viewer_seconds": 60,
   "fps": {
-    "standby": 5,
-    "active": 30
+    "standby": 120,
+    "active": 120
+  },
+  "quality": {
+    "pixel_ratio": 1,
+    "bloom_scale": 0.5
   }
 }

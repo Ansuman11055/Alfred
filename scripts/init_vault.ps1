@@ -36,7 +36,7 @@ allow_web_search = true
 allow_cad_mcp = true
 require_confirm_on_write = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "chrome.exe", "Code.exe"]  # first launch of each app per session asks
+allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]  # first launch of each app per session asks
 
 [profiles.L2]
 description = "Controlled Desktop Helper"
@@ -44,7 +44,7 @@ allowed_dirs = ["~/AlfredWorkspace", "~/CAD_Projects", "~/Documents"]
 allow_web_search = true
 allow_cad_mcp = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "chrome.exe", "Code.exe"]
+allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]
 
 [profiles.L3]
 description = "Temporary Elevated (auto-reverts to L1 after ttl_sec)"
@@ -53,7 +53,7 @@ allowed_dirs = ["~/AlfredWorkspace", "~/CAD_Projects", "~/Documents", "~/Downloa
 allow_web_search = true
 allow_cad_mcp = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "chrome.exe", "Code.exe"]
+allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]
 require_confirm_every_call = true
 '@
 

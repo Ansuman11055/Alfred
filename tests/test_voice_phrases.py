@@ -34,3 +34,9 @@ def test_both_word_orders():
     assert STAND_DOWN.search("Alfred, stand down.")
     assert KILL.search("Alfred shut down")
     assert not KILL.search("Alfred, should I shut the window down?")
+
+
+def test_close_it_closes_an_open_hologram_only():
+    from voice_daemon import daemon as D
+    assert D.HOLO_CLOSE.search("Close it.") and D.HOLO_CLOSE.search("Alfred, close the hologram")
+    assert not D.HOLO_CLOSE.search("close the chrome tabs and open my mail and then the weather please")

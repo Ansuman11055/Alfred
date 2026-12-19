@@ -224,6 +224,15 @@ class Gateway:
             target = str(params.get("title") or "windows")
         elif tool in ("arrange_window", "close_window"):
             target = f"{params.get('title', '')} {params.get('layout', '')}".strip()
+            if tool == "close_window":  # ask about the real window, e.g. "YouTube - Brave"
+                import win32gui
+
+                from core.tools.windows import find
+                try:
+                    target = win32gui.GetWindowText(find(str(params.get("title", ""))))
+                except LookupError as exc:
+                    raise Denied(str(exc)) from None
+                target = f"the current tab of {target}" if params.get("tab") else target
             # snapping is harmless from L2 up; closing can lose unsaved work, so it always asks
             confirm = confirm or tool == "close_window" or not profile.allow_app_launch
         elif tool in ("set_volume", "set_brightness", "system_status"):
@@ -303,7 +312,7 @@ class Gateway:
                              f"(add it in permissions.toml)")
             target = app
             if params.get("target"):
-                t = (self._check_url(params["target"]) if app == "chrome.exe"
+                t = (self._check_url(params["target"]) if app in ("chrome.exe", "brave.exe")
                      else str(self._check_path(params["target"], profile, write=False)))
                 target = f"{app} {t}"
             confirm = confirm or app not in self._apps_approved_this_session

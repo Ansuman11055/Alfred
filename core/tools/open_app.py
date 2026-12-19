@@ -15,6 +15,8 @@ from openjarvis.tools._stubs import BaseTool, ToolSpec
 KNOWN_APPS: dict[str, list[str]] = {
     "chrome.exe": [r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
                    r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"],
+    "brave.exe": [r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe",
+                  r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe"],
     "code.exe": [r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
                  r"%ProgramFiles%\Microsoft VS Code\Code.exe"],
     # Versioned folders: wildcards, newest version wins.
@@ -42,6 +44,25 @@ def resolve_exe(app: str) -> Path | None:
     return None
 
 
+BROWSERS = ("brave.exe", "chrome.exe")
+
+
+def browser() -> str:
+    """The user's browser for Alfred (alfred.toml [apps] browser); "" = Windows' default."""
+    from shared.vault import settings
+    return str(settings().get("apps", {}).get("browser", "")).lower()
+
+
+def open_url(url: str) -> None:
+    """Open a web page in the user's browser for Alfred, else in Windows' default browser."""
+    import webbrowser
+    exe = resolve_exe(browser()) if browser() else None
+    if exe:
+        subprocess.Popen([str(exe), url], close_fds=True, creationflags=subprocess.DETACHED_PROCESS)
+    else:
+        webbrowser.open_new_tab(url)
+
+
 @ToolRegistry.register("open_app")
 class OpenAppTool(BaseTool):
     is_local = True
@@ -50,16 +71,18 @@ class OpenAppTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="open_app",
-            description=("Open a desktop application on the user's PC. Allowed apps: chrome.exe "
-                         "(optionally with an http(s) URL), Code.exe (VS Code, optionally with a "
+            description=("Open a desktop application on the user's PC. Allowed apps: "
+                         f"{browser() or 'chrome.exe'} (the user's web browser, optionally with an http(s) URL; "
+                         "use it for anything on the web unless the user names another browser), "
+                         "brave.exe / chrome.exe (browsers by name), Code.exe (VS Code, optionally with a "
                          "file or folder path), acad.exe (AutoCAD), StaadPro.exe (STAAD.Pro)."),
             parameters={
                 "type": "object",
                 "properties": {
                     "app": {"type": "string",
-                            "enum": ["chrome.exe", "Code.exe", "acad.exe", "StaadPro.exe"]},
+                            "enum": ["brave.exe", "chrome.exe", "Code.exe", "acad.exe", "StaadPro.exe"]},
                     "target": {"type": "string",
-                               "description": "Optional URL (chrome) or absolute path to open."},
+                               "description": "Optional URL (browsers) or absolute path to open."},
                 },
                 "required": ["app"],
             },

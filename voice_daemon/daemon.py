@@ -73,6 +73,8 @@ BG_NOTE = ("\n\n(Note from Alfred's system: this runs in the background. Do the 
 JOIN_S = 2.5  # speech this soon after a question was sent is its second half (a pause)
 STOP = re.compile(r"^\W*(alfred\W*)?(stop|cancel|never\s*mind|forget\s*(it|that)|that'?s\s*enough|hold\s*on)\b",
                   re.IGNORECASE)
+# "Close it" / "close the hologram" / "hide that view": only while a hologram is on the HUD.
+HOLO_CLOSE = re.compile(r"^\W*(alfred\W*)?(please\W*)?(close|hide|dismiss|remove)\b.{0,30}$", re.IGNORECASE)
 COMMAND_MAX_S = 8.0  # once woken: "Alfred, open Chrome" is heard whole on standby
 NAME = re.compile(r"\bal\s*fred\w*\b", re.IGNORECASE)
 WAKE_PHRASE = re.compile(r"\bwake\s*up\W*al\s*fred|\bal\s*fred\w*\W*wake\s*up\b", re.IGNORECASE)
@@ -122,6 +124,16 @@ def stop_everything(goodbye=None) -> None:
     os._exit(0)
 
 
+def hologram_open() -> bool:
+    """Is a drawing, frame or the whiteboard on the HUD right now (it shows for viewer_seconds)?"""
+    from hud.telemetry import latest_cad
+    try:
+        c = latest_cad()
+    except Exception:  # noqa: BLE001 - no CAD folder etc.
+        return False
+    return c is not None and time.time() - c["mtime"] < 60
+
+
 def first_sentences(text: str, n: int = 2) -> str:
     """The first n sentences, without Markdown, for reading a result out."""
     clean = MARKDOWN.sub("", text).replace("\n", " ")
@@ -139,6 +151,7 @@ def after_name(text: str) -> str:
 
 
 class VoiceDaemon:
+    peak_p = peak_level = 0.0  # loudest speech score and level while listening (for the log)
     def __init__(self) -> None:
         started = Process().create_time()  # start-up timing, logged per stage
         lap = lambda what: log.info("start-up: %s at %.1f s", what, time.time() - started)
@@ -237,6 +250,7 @@ class VoiceDaemon:
     def listen(self, follow_up: bool = False) -> None:
         self.utter, self.heard_speech, self.silence_s = [], False, 0.0
         self.listen_started = time.monotonic()
+        self.peak_p = self.peak_level = 0.0  # for the "no speech" log line
         self.listen_limit = FOLLOW_UP_S if follow_up else NO_SPEECH_S
         self.vad.reset_states()
         self.set_state(AssistantState.LISTENING)
@@ -318,6 +332,13 @@ class VoiceDaemon:
             self.speaker.say(phrase("stopped"))
             self.drain()
             return self.listen(follow_up=True)
+        if HOLO_CLOSE.search(text) and hologram_open():
+            from core.tools.whiteboard import HologramTool
+            HologramTool().execute(action="close")
+            log.info("hologram closed by voice")
+            self.speaker.say(phrase("holo_closed"))
+            self.drain()
+            return self.listen(follow_up=True)
         if STAND_DOWN.search(text):
             self.emit(event_type="standby", trigger_source="regex")
             self.speaker.say(phrase("stand_down"))
@@ -371,6 +392,7 @@ class VoiceDaemon:
 
         # LISTENING
         self.utter.append(f)
+        self.peak_p, self.peak_level = max(self.peak_p, p), max(self.peak_level, float(np.abs(f).max()))
         if p > SPEECH_P:
             self.heard_speech, self.silence_s = True, 0.0
         elif self.heard_speech:
@@ -384,7 +406,8 @@ class VoiceDaemon:
                 self.turn_id += 1
                 threading.Thread(target=self.reply, args=(text, self.turn_id), daemon=True).start()
             elif elapsed > self.listen_limit:
-                log.info("no speech for %.0f s, back to standby", self.listen_limit)
+                log.info("no speech for %.0f s, back to standby (loudest %.0f dBFS, speech score %.2f of %.2f)",
+                         self.listen_limit, 20 * np.log10(max(self.peak_level, 1) / 32768), self.peak_p, SPEECH_P)
                 self.standby()
             elif len(self.utter) > 4:
                 self.utter.pop(0)  # keep 320 ms of lead-in before speech starts

@@ -174,7 +174,12 @@ def latest_cad() -> dict | None:
     if holo.get("at", 0) > out["mtime"] and called.is_file():
         newest, out = called, {"mtime": holo["at"], "called": True}
     if newest.suffix == ".svg":
-        return {**out, "kind": "drawing", "name": newest.stem, "url": f"/cad/{newest.name}"}
+        drawing = {**out, "kind": "drawing", "name": newest.stem, "url": f"/cad/{newest.name}"}
+        try:  # beam or footing dimensions: the HUD draws it as a 3D hologram
+            drawing["model"] = json.loads(newest.with_suffix(".model.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        return drawing
     try:
         frame = json.loads(newest.read_text(encoding="utf-8"))
     except (OSError, ValueError):

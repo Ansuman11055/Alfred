@@ -221,12 +221,17 @@ def test_delete_always_asks_and_names_what_goes(env):
     assert not ran  # never the top-level folder itself
 
 
-def test_window_and_reminder_rules(env):
+def test_window_and_reminder_rules(env, monkeypatch):
+    import win32gui
+
+    from core.tools import windows
     gw, _, approver, _, _ = env
     assert run(gw, "list_windows")[1] and run(gw, "set_reminder", text="slab", minutes_from_now=5)[1]
     assert not approver.asked
-    run(gw, "close_window", title="Notepad")
-    assert approver.asked
+    monkeypatch.setattr(windows, "find", lambda part: 42)
+    monkeypatch.setattr(win32gui, "GetWindowText", lambda h: "YouTube - Brave")
+    run(gw, "close_window", title="brave", tab=True)
+    assert approver.asked[-1].target_resource == "the current tab of YouTube - Brave"  # the real window
 
 
 def test_volume_and_brightness_never_ask(env):
@@ -255,7 +260,8 @@ def test_searches_open_in_browser(monkeypatch):
 
     from core import agent
     opened = []
-    monkeypatch.setattr(agent.webbrowser, "open_new_tab", opened.append)
+    from core.tools import open_app
+    monkeypatch.setattr(open_app, "open_url", opened.append)
     ok = types.SimpleNamespace(success=True, content="### hit", metadata={})
     ex = types.SimpleNamespace(execute=lambda tc: ok)
     monkeypatch.setattr(agent.whiteboard, "show", lambda *a: None)  # not the real HUD

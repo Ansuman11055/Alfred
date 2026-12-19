@@ -57,6 +57,9 @@ function Start-Part($name, $file, $argList, $dir) {
 }
 
 $uv = (Get-Command uv).Source
+# numpy/SciPy's OpenBLAS reserves ~1.5 GB per process for its thread pool; Alfred never needs it.
+# Set for Alfred's own processes only (inherited), nothing system-wide.
+$env:OPENBLAS_NUM_THREADS = '1'
 # 2. Event bus, 3. Alfred server.
 Start-Part 'bus'    $uv 'run python -m shared.bus' $root
 Start-Part 'server' $uv 'run python -m core.server' $root
