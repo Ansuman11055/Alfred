@@ -1,0 +1,18 @@
+# Alfred's default settings. Each user's own copy lives in the vault (%USERPROFILE%\.openjarvis\alfred.toml);
+# scripts/setup_alfred.py writes it. OpenJarvis settings live in openjarvis.toml.
+
+[location]
+# Your city: Alfred's weather, morning brief, reminders and calendar use it. setup_alfred.py fills it in.
+name = "London, United Kingdom"
+latitude = 51.50853
+longitude = -0.12574
+timezone = "Europe/London"
+
+[brief]
+# Google News RSS: free, no key. Top 3 headlines from each.
+feeds = [
+    { label = "World", url = "https://news.google.com/rss?hl=en&gl=US&ceid=US:en" },
+    { label = "Technology", url = "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en&gl=US&ceid=US:en" },
+    { label = "Civil engineering", url = "https://news.google.com/rss/search?q=civil+engineering&hl=en&gl=US&ceid=US:en" },
+]
+per_feed = 3

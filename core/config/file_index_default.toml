@@ -1,0 +1,15 @@
+# Folders Alfred searches inside ("find the soil report", "what did it say about SBC?").
+# Copied to ~/.openjarvis/file_index.toml on first use; edit that copy. ~ is your user folder.
+# Files on the permissions denylist (keys, .env, .ssh, tokens) are never read, whatever is listed.
+folders = [
+  "~/Documents",
+  "~/OneDrive/Documents",
+  "~/Desktop",
+  "~/OneDrive/Desktop",
+  "~/Downloads",
+  "~/CAD_Projects",
+  "~/AlfredWorkspace",
+]
+
+# Folder names skipped anywhere below those (caches, code environments, app data).
+skip = [".git", "node_modules", ".venv", "venv", "__pycache__", ".openjarvis", "AppData", "$RECYCLE.BIN"]

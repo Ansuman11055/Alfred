@@ -1,0 +1,57 @@
+[project]
+name = "alfred"
+version = "0.1.0"
+description = "Alfred: local-first personal AI assistant on OpenJarvis"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "ezdxf>=1.4.5",
+    "fsrs>=6.3.4",
+    "openstaadpy",
+    "pydantic>=2.7",
+    "pywin32>=312",
+    "sherpa-onnx>=2.0.4",
+    "websockets>=15.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.4",
+]
+core = [
+    "google-auth-oauthlib>=1.6.0",
+    "openjarvis[server,tools-search]",
+]
+voice = [
+    "faster-whisper>=1.2.1",
+    "nvidia-cublas-cu12<12.9",
+    "nvidia-cudnn-cu12>=9,<10",
+    "openwakeword>=0.6.0",
+    "piper-tts>=1.9.2",
+    "sounddevice>=0.5.6",
+]
+# voice / cad groups are added in the phase that first needs them.
+
+[tool.uv]
+default-groups = ["dev", "core", "voice"]
+
+[tool.uv.sources]
+# Pinned on purpose: upgrading OpenJarvis means changing this rev and re-running the gates.
+openjarvis = { git = "https://github.com/open-jarvis/OpenJarvis.git", rev = "17e9a265e9d64273fcb1f17873fc70e032347472" }
+openstaadpy = { path = "C:/Program Files/Bentley/Engineering/STAAD.Pro 2026/STAAD/OpenSTAADPy/Setup/openstaadpy-26.0.1.14-py3-none-any.whl" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["shared", "core", "voice_daemon"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100

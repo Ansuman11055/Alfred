@@ -1,0 +1,37 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*token*.json
+bus.token
+
+# runtime data
+*.db
+*.db-wal
+*.db-shm
+*.wav
+*.onnx
+*.gguf
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# build
+node_modules/
+dist/
+target/
+
+# personal data never leaves this PC (it lives in the vault, but be safe)
+*.npy
+*.log
+voice_samples/
+google_client.json
+alfred_pids.json
+.claude/
+*.local.*

@@ -1,0 +1,39 @@
+# Alfred's routines (PRD FR-13). Copied to vault/routines.toml on first use; edit that copy.
+# Each routine is a list of steps. A step is either a tool call or a line for Alfred to say:
+#   { tool = "arrange_window", args = { title = "AutoCAD", layout = "left" } }
+#   { say = "Your desk is ready, sir." }
+# Add  stop_on_fail = true  to a step to stop the routine if that step fails or is denied.
+# Every step goes through the permission gateway, exactly as if you had asked for it.
+# Optional schedule: at = "07:30" and days = ["mon", "tue", "wed", "thu", "fri"]
+# (Alfred then starts the routine himself at that time, if he is on standby).
+
+[good_morning]
+description = "Morning brief and today's reminders"
+steps = [
+  { tool = "morning_brief" },
+  { tool = "list_reminders" },
+]
+
+[work_mode]
+description = "AutoCAD on the left half of the screen, STAAD on the right"
+steps = [
+  { tool = "arrange_window", args = { title = "AutoCAD", layout = "left" } },
+  { tool = "arrange_window", args = { title = "STAAD", layout = "right" } },
+  { say = "Your desk is set, sir." },
+]
+
+[wrap_up]
+description = "What is still open, and what is set for tomorrow"
+steps = [
+  { tool = "list_windows" },
+  { tool = "list_reminders" },
+  { say = "Shall I set anything for tomorrow?" },
+]
+
+[evening_review]
+description = "What got done today and what is due tomorrow"
+at = "21:00"
+steps = [
+  { tool = "day_review" },
+  { say = "Shall I put study blocks for tomorrow on your Alfred calendar, sir?" },
+]
