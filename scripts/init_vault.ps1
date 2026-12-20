@@ -4,8 +4,8 @@ $ErrorActionPreference = 'Stop'
 
 $vault = if ($env:OPENJARVIS_HOME) { $env:OPENJARVIS_HOME } else { Join-Path $env:USERPROFILE '.openjarvis' }
 
-foreach ($d in @($vault, "$vault\voices", "$vault\models", "$vault\library\civil_codes",
-                 "$env:USERPROFILE\AlfredWorkspace", "$env:USERPROFILE\CAD_Projects")) {
+foreach ($d in @($vault, "$vault\voices", "$vault\models", "$vault\library",
+                 "$env:USERPROFILE\AlfredWorkspace")) {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
 
@@ -26,34 +26,30 @@ write_protected = ["~/.openjarvis/permissions.toml", "~/.openjarvis/audit.db", "
 description = "Safe Chat & Tutor"
 allowed_dirs = []
 allow_web_search = true
-allow_cad_mcp = false
 allow_app_launch = false
 
 [profiles.L1]
-description = "Engineering Sandbox (Default)"
-allowed_dirs = ["~/AlfredWorkspace", "~/CAD_Projects"]
+description = "Workspace Sandbox (Default)"
+allowed_dirs = ["~/AlfredWorkspace"]
 allow_web_search = true
-allow_cad_mcp = true
 require_confirm_on_write = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]  # first launch of each app per session asks
+allowed_apps = ["brave.exe", "chrome.exe", "Code.exe"]  # first launch of each app per session asks
 
 [profiles.L2]
 description = "Controlled Desktop Helper"
-allowed_dirs = ["~/AlfredWorkspace", "~/CAD_Projects", "~/Documents"]
+allowed_dirs = ["~/AlfredWorkspace", "~/Documents"]
 allow_web_search = true
-allow_cad_mcp = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]
+allowed_apps = ["brave.exe", "chrome.exe", "Code.exe"]
 
 [profiles.L3]
 description = "Temporary Elevated (auto-reverts to L1 after ttl_sec)"
 ttl_sec = 900
-allowed_dirs = ["~/AlfredWorkspace", "~/CAD_Projects", "~/Documents", "~/Downloads"]
+allowed_dirs = ["~/AlfredWorkspace", "~/Documents", "~/Downloads"]
 allow_web_search = true
-allow_cad_mcp = true
 allow_app_launch = true
-allowed_apps = ["acad.exe", "StaadPro.exe", "brave.exe", "chrome.exe", "Code.exe"]
+allowed_apps = ["brave.exe", "chrome.exe", "Code.exe"]
 require_confirm_every_call = true
 '@
 

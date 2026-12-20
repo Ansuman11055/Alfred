@@ -49,6 +49,9 @@ if ([Environment]::GetEnvironmentVariable('OLLAMA_NO_CLOUD','User') -ne '1') {
 
 $started = [ordered]@{}
 function Start-Part($name, $file, $argList, $dir) {
+    # Keep the last run's errors: a restart used to wipe the log of the bug being chased.
+    $err = Join-Path $logs "$name.err.log"
+    if (Test-Path $err) { Move-Item $err (Join-Path $logs "$name.prev.err.log") -Force }
     $p = Start-Process -FilePath $file -ArgumentList $argList -WorkingDirectory $dir -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
     $started[$name] = $p.Id
@@ -56,25 +59,26 @@ function Start-Part($name, $file, $argList, $dir) {
     $started | ConvertTo-Json | Set-Content -Encoding ascii $pidFile
 }
 
-$uv = (Get-Command uv).Source
+# The project's Python directly: `uv run` added a uv.exe per part (~24 MB each) and ~0.3 s each.
+# Dependencies are installed by setup (uv sync) and checked by the tests.
+$py = Join-Path $root '.venv\Scripts\python.exe'
 # numpy/SciPy's OpenBLAS reserves ~1.5 GB per process for its thread pool; Alfred never needs it.
 # Set for Alfred's own processes only (inherited), nothing system-wide.
 $env:OPENBLAS_NUM_THREADS = '1'
 # A restart is always normal mode (voice_daemon/performance.py).
 Remove-Item -ErrorAction SilentlyContinue (Join-Path $vault 'performance_mode')
-# 2. Event bus, 3. Alfred server.
-Start-Part 'bus'    $uv 'run python -m shared.bus' $root
-Start-Part 'server' $uv 'run python -m core.server' $root
-if (-not (Wait-Url 'http://127.0.0.1:8000/health' 90)) { throw "Alfred server did not come up; see $logs\server.err.log" }
-
-# Voice: wake word / clap -> listen -> reply. Started before the model warm-up so both load in
-# parallel (the brain still loads 100% on the GPU with Whisper already there, measured). It says
-# "Alfred online, sir." when it is listening.
-if (-not $NoVoice) { Start-Part 'voice' $uv 'run python -m voice_daemon.daemon' $root }
+# 2. Event bus, server, voice and HUD all start together (boot ~38 s -> ~25 s, 2026-12-20): none
+# needs the server to load. The voice only calls it when asked something (server is up at ~12 s,
+# the voice at ~22 s); the HUD waits up to 30 s for it. The voice says "All systems running" when
+# it is listening, timed to the HUD's boot animation.
+Start-Part 'bus'    $py '-m shared.bus' $root
+Start-Part 'server' $py '-m core.server' $root
+if (-not $NoVoice) { Start-Part 'voice' $py '-m voice_daemon.daemon' $root }
 # HUD wallpaper: lives and dies with Alfred (its Edge window is in a kill-on-close job object).
-if (-not $NoHud) { Start-Part 'hud' $uv 'run python -m hud.service' $root }
+if (-not $NoHud) { Start-Part 'hud' $py '-m hud.service' $root }
 
-# Warm the default model so the first reply is fast. The warm-up must use the same num_ctx as
+# Warm the default model straight from Ollama (no server needed), alongside Whisper loading
+# (the brain still loads 100% on the GPU with Whisper there, measured). so the first reply is fast. The warm-up must use the same num_ctx as
 #    OpenJarvis's requests: a different context size makes Ollama reload the model (~18 s).
 $model = (Select-String -Path (Join-Path $root 'core\config\openjarvis.toml') -Pattern '^default_model\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
 $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -82,6 +86,7 @@ $warm = @{ model = $model; stream = $false; messages = @(@{ role = 'user'; conte
 Invoke-RestMethod 'http://127.0.0.1:11434/api/chat' -Method Post -ContentType 'application/json' `
     -Body ($warm | ConvertTo-Json -Depth 4) -TimeoutSec 300 | Out-Null
 Write-Host ("model {0} loaded in {1:N1}s" -f $model, $sw.Elapsed.TotalSeconds)
+if (-not (Wait-Url 'http://127.0.0.1:8000/health' 90)) { throw "Alfred server did not come up; see $logs\server.err.log" }
 
 # 6. Optional: OpenJarvis web chat (approval buttons live here until the Phase 4 HUD).
 if ($WebChat) {

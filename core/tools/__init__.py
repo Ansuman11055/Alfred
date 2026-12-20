@@ -1,30 +1,28 @@
-import importlib
-
-from cad import adapters
 from core.tools import (  # noqa: F401  (registers the tools with OpenJarvis)
     calendar_add,
     cards,
+    clipboard,
     cloud,
     day_review,
     deep_research,
     download_document,
-    eng_calc,
+    earth,
     file_ops,
     file_search,
     mail,
     memory_tools,
     morning_brief,
     open_app,
+    youtube,
     read_page,
     reminders,
     routines,
     save_pdf,
+    study_plan,
+    video_notes,
     screen,
     system,
     weather,
     whiteboard,
     windows,
 )
-
-for _adapter in adapters():  # each enabled CAD adapter registers its own tools
-    importlib.import_module(_adapter.module)

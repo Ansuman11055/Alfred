@@ -67,7 +67,7 @@ HUD_HEADINGS = {"web_search": "SEARCHING THE WEB", "research": "RESEARCHING", "d
 
 
 def step_label(tool_call: Any) -> str:
-    """'mail_unread' -> 'mail unread'; plus its main argument, e.g. 'weather · Mandi'."""
+    """'mail_unread' -> 'mail unread'; plus its main argument, e.g. 'weather · Perth'."""
     try:
         args = json.loads(tool_call.arguments or "{}")
     except json.JSONDecodeError:
@@ -119,8 +119,8 @@ CLAUSE_BEFORE = re.compile(r"(clause|cl\.|table|annex|section|para|amendment)\W*
 
 
 def keep_clause_numbers() -> None:
-    """OpenJarvis's PII scanner redacts "26.5.1.6" as an IPv4 address, which blanks every IS 456
-    clause Alfred cites. Numbers right after "clause", "cl.", "Table"... are not addresses."""
+    """OpenJarvis's PII scanner redacts "26.5.1.6" as an IPv4 address, which blanks every standard
+    clause Alfred cites (ISO 9001 cl. 7.1.5.1). Numbers right after "clause", "cl.", "Table"... are not addresses."""
     from openjarvis.security.scanner import PIIScanner
     original = PIIScanner._valid_match
 
@@ -137,7 +137,7 @@ keep_clause_numbers()
 ACTS = (r"(?:mov|delet|remov|creat|mak|open|clos|add|sav|set|send|writ|renam|launch|start|put|schedul)"
         r"(?:e|ed|es|ing|s)?")
 CLAIM = re.compile(
-    # "I have moved…", "I will now move…", "I am deleting…", "I'll open…", "Opening AutoCAD now."
+    # "I have moved…", "I will now move…", "I am deleting…", "I'll open…", "Opening Chrome now."
     rf"\bI(?:'ve| have| just|'ll| will| am|'m)?\s+(?:now\s+|going to\s+)?{ACTS}\b"
     r"|^\W*(?:done|opening|deleting|moving|creating|closing|adding|saving)\b"
     # Asking the user's permission itself: the gateway does that, so it should just call the tool.
@@ -184,7 +184,7 @@ def board_formulas(model: str, question: str, answer: str) -> None:
     """The model won't reliably call whiteboard while teaching, so after a teaching answer a short
     side request pulls out its formulas or steps for the HUD (runs while the answer is spoken)."""
     prompt = ("From this explanation, write the key formulas or steps as they would be printed, one "
-              "per line, at most 6 lines, digits and symbols (e.g. τv = Vu/(b·d)), no LaTeX, no "
+              "per line, at most 6 lines, digits and symbols (e.g. v = u + a·t), no LaTeX, no "
               "commentary. If there is no formula or rule worth showing, reply only NONE.\n\n"
               f"Question: {question}\n\nExplanation: {answer[:4000]}")
     try:

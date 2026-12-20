@@ -13,7 +13,7 @@ import httpx
 import psutil
 
 from shared import reminders
-from shared.vault import local_tz, vault_dir
+from shared.vault import address, local_tz, vault_dir
 
 TZ = local_tz()
 OLLAMA = "http://127.0.0.1:11434"
@@ -89,10 +89,6 @@ def agent_of(tool: str) -> str:
     """Which HUD agent node a tool belongs to."""
     if tool == "memory_manage":
         return "MEMORY"
-    from cad import adapters
-    for a in adapters():
-        if tool in a.tools:
-            return {"autocad": "CAD", "staad_pro": "STAAD"}.get(a.id, a.id.upper())
     from core.security.gateway import RULES
     rule = RULES.get(tool)
     return AGENT_OF_RULE.get(rule.agent, "ALFRED") if rule else "ALFRED"
@@ -152,41 +148,14 @@ def weather() -> dict | None:
             "max_c": round(w["max_c"]), "min_c": round(w["min_c"]), "rain": w["rain_chance_pct"]}
 
 
-def latest_cad() -> dict | None:
-    """The newest drawing preview (.svg) or STAAD frame (.std.frame.json) in ~/CAD_Projects,
-    for the HUD's viewer (PRD FR-15)."""
-    from cad import PROJECTS
-    files = [f for pattern in ("*.svg", "*.std.frame.json") for f in PROJECTS.glob(pattern)] \
-        if PROJECTS.exists() else []
-    board = vault_dir() / "hud" / "whiteboard.json"  # the tutor's whiteboard shares the viewer
-    files += [board] if board.exists() else []
-    if not files:
-        return None
-    newest = max(files, key=lambda f: f.stat().st_mtime)
-    out = {"mtime": newest.stat().st_mtime}
-    try:  # the hologram tool: "show me beam B2" / "close the hologram"
-        holo = json.loads((vault_dir() / "hud" / "hologram.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        holo = {}
-    if holo.get("closed_at", 0) >= out["mtime"]:
-        return None
-    called = Path(holo.get("file", ""))
-    if holo.get("at", 0) > out["mtime"] and called.is_file():
-        newest, out = called, {"mtime": holo["at"], "called": True}
-    if newest.suffix == ".svg":
-        drawing = {**out, "kind": "drawing", "name": newest.stem, "url": f"/cad/{newest.name}"}
-        try:  # beam or footing dimensions: the HUD draws it as a 3D hologram
-            drawing["model"] = json.loads(newest.with_suffix(".model.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            pass
-        return drawing
+def board() -> dict | None:
+    """The tutor's whiteboard or plan, for the HUD's viewer (PRD FR-15)."""
+    path = vault_dir() / "hud" / "whiteboard.json"
     try:
-        frame = json.loads(newest.read_text(encoding="utf-8"))
+        b = json.loads(path.read_text(encoding="utf-8"))
+        return {"mtime": path.stat().st_mtime, "name": b.get("title", ""), "lines": b.get("lines", [])}
     except (OSError, ValueError):
         return None
-    if newest == board:
-        return {**out, "kind": "board", "name": frame.get("title", ""), "lines": frame.get("lines", [])}
-    return {**out, "kind": "frame", "name": frame.get("name", newest.stem), "frame": frame}
 
 
 def online() -> bool:
@@ -207,12 +176,21 @@ def covered() -> bool:
         return False
 
 
+def earth() -> dict | None:
+    """The Earth view's state while it is open (core/tools/earth.py writes it)."""
+    try:
+        s = json.loads((vault_dir() / "hud" / "earth.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return s if s.get("open") else None
+
+
 # name: (function, seconds between runs)
 COLLECTORS = {
     "online": (online, 10), "ram": (ram, 2), "battery": (battery, 30), "covered": (covered, 2), "activity": (activity, 2), "approvals": (approvals, 2),
     "reminders": (upcoming, 5), "gpu": (gpu, 5), "model": (model, 5), "trust": (trust, 10),
-    "uptime": (uptime, 5), "latest_cad": (latest_cad, 3), "weather": (weather, 1800), "schedule": (schedule, 900),
-    "mail": (mail, 300), "cards": (cards, 60), "tasks": (task_list, 3),
+    "uptime": (uptime, 5), "board": (board, 3), "address": (address, 60), "weather": (weather, 1800), "schedule": (schedule, 900),
+    "mail": (mail, 300), "cards": (cards, 60), "tasks": (task_list, 3), "earth": (earth, 1),
 }
 
 

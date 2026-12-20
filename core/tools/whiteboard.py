@@ -1,5 +1,5 @@
 """whiteboard (FR-5): while teaching, Alfred writes the key formulas and steps on the HUD. It
-shares the CAD viewer's place in the centre for viewer_seconds, then the core returns."""
+opens over the core for viewer_seconds, then the core returns."""
 import json
 from typing import Any
 
@@ -28,8 +28,8 @@ class WhiteboardTool(BaseTool):
         return ToolSpec(
             name="whiteboard",
             description=("Show a short title and up to 8 lines (formulas, steps) on the HUD while you "
-                         "explain. Write formulas in plain Unicode, e.g. 'Asv/(b·sv) ≥ 0.4/(0.87·fy)', "
-                         "'τv = Vu/(b·d)'; no LaTeX."),
+                         "explain. Write formulas in plain Unicode, e.g. 'v = u + a·t', "
+                         "'E = m·c²'; no LaTeX."),
             parameters={"type": "object", "required": ["title", "lines"], "properties": {
                 "title": {"type": "string"},
                 "lines": {"type": "array", "items": {"type": "string"}}}},
@@ -66,46 +66,6 @@ class ShowPlanTool(BaseTool):
         return ToolResult(tool_name="show_plan", content="Plan is on the HUD.")
 
 
-HOLOGRAM = vault_dir() / "hud" / "hologram.json"
-
-
-def pick_design(name: str):
-    """The newest drawing preview or STAAD frame in CAD_Projects whose file name contains `name`
-    (all of them when `name` is empty)."""
-    from cad import PROJECTS
-    if not PROJECTS.exists():
-        return None
-    key = name.lower().replace(" ", "").replace("_", "")  # "beam 6m", "Beam_6m" -> beam6m
-    files = [f for pattern in ("*.svg", "*.std.frame.json") for f in PROJECTS.glob(pattern)
-             if key in f.name.lower().replace(" ", "").replace("_", "")]
-    return max(files, key=lambda f: f.stat().st_mtime, default=None)
-
-
-@ToolRegistry.register("hologram")
-class HologramTool(BaseTool):
-    is_local = True
-
-    @property
-    def spec(self) -> ToolSpec:
-        return ToolSpec(
-            name="hologram",
-            description=("Open or close the HUD hologram. action 'show' puts a saved drawing or STAAD frame "
-                         "over the core (name: part of its file name, e.g. 'beam B2'; empty = the newest). "
-                         "action 'close' hides it. Use when the user says 'show me ... hologram' or 'close the hologram'."),
-            parameters={"type": "object", "required": ["action"], "properties": {
-                "action": {"type": "string", "enum": ["show", "close"]},
-                "name": {"type": "string"}}},
-            category="tutor", timeout_seconds=10)
-
-    def execute(self, **p: Any) -> ToolResult:
-        import time
-        HOLOGRAM.parent.mkdir(parents=True, exist_ok=True)
-        if p.get("action") == "close":
-            HOLOGRAM.write_text(json.dumps({"closed_at": time.time()}), encoding="utf-8")
-            return ToolResult(tool_name="hologram", content="Hologram closed.")
-        found = pick_design(str(p.get("name") or ""))
-        if found is None:
-            return ToolResult(tool_name="hologram", success=False,
-                              content=f"No drawing or frame matching '{p.get('name', '')}' in CAD_Projects.")
-        HOLOGRAM.write_text(json.dumps({"file": str(found), "at": time.time()}), encoding="utf-8")
-        return ToolResult(tool_name="hologram", content=f"Showing {found.stem} on the HUD.")
+def close() -> None:
+    """"Close it": take the board off the HUD."""
+    BOARD.unlink(missing_ok=True)

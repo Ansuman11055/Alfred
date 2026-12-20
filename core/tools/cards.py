@@ -21,7 +21,7 @@ class AddCardTool(BaseTool):
     @property
     def spec(self) -> ToolSpec:
         return _spec("add_card", "Save a revision card (one question, one short answer) for spaced repetition.",
-                     {"topic": {"type": "string", "description": "e.g. 'IS 456 shear'"},
+                     {"topic": {"type": "string", "description": "e.g. 'Newton's laws'"},
                       "front": {"type": "string", "description": "The question."},
                       "back": {"type": "string", "description": "The answer, with the clause if any."}},
                      ["topic", "front", "back"])

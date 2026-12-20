@@ -26,11 +26,10 @@ class FakeClient:
         self.unloaded.append(json)
 
 
-def test_unloads_only_when_cad_running_and_idle(monkeypatch):
+def test_unloads_only_in_performance_mode_and_idle(monkeypatch):
     import shared.vault
-    monkeypatch.setattr(shared.vault, "performance_mode", lambda: False)  # not the real switch
-    monkeypatch.setattr(model_keeper, "cad_running", lambda: True)
+    monkeypatch.setattr(shared.vault, "performance_mode", lambda: True)  # not the real switch
     assert model_keeper.tick(FakeClient(idle_min=3)) == ["gemma4:e4b"]
     assert model_keeper.tick(FakeClient(idle_min=1)) == []  # recently used: keep
-    monkeypatch.setattr(model_keeper, "cad_running", lambda: False)
-    assert model_keeper.tick(FakeClient(idle_min=20)) == []  # no CAD: 30-min rule applies
+    monkeypatch.setattr(shared.vault, "performance_mode", lambda: False)
+    assert model_keeper.tick(FakeClient(idle_min=20)) == []  # normal mode: 30-min rule applies

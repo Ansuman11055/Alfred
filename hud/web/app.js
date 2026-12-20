@@ -90,13 +90,18 @@ const PANELS = {
 };
 
 function render() {
-  for (const col of ["left", "right", "bottom"])
+  if (!bootFreeze) for (const col of ["left", "right", "bottom"])  // frozen while the panels rise in
     $(col).innerHTML = config[col].map(name => (PANELS[name] ? PANELS[name](data) : "")).join("");
   const chip = (txt, cls = "") => `<span class="chip ${cls}"><i></i>${txt}</span>`;
   $("chips").innerHTML = chip(`TRUST ${esc(data.trust ?? "—")}`) +
     chip(data.model?.name ? esc(data.model.name.split(":")[0].toUpperCase()) : "LLM —", data.model?.loaded ? "" : "off") +
     chip(data.online === false ? "OFFLINE" : "NET ONLINE", data.online === false ? "warn" : "") +
-    (data.approvals?.length ? chip(`${data.approvals.length} APPROVAL`, "warn") : "");
+    (data.approvals?.length ? chip(`${data.approvals.length} APPROVAL`, "warn") : "") +
+    (data.camera ? chip("CAMERA ON", "warn") : "");
+  if (!!data.camera === $("cam").hidden) {  // open the preview stream only while the camera is on
+    $("cam").hidden = !data.camera;
+    if (data.camera) $("camImg").src = "/camera.mjpg?" + Date.now(); else $("camImg").removeAttribute("src");
+  }
   const lat = data.latency || [];
   $("teleL").innerHTML = `<div class="lbl" style="margin-bottom:6px">Voice</div>STATE<b>${esc(state.toUpperCase())}</b><br>WAKES<b>${dash(data.wakes)}</b><br>LAST<b>${lat.length ? lat.at(-1) + " s" : "—"}</b><br>p50<b>${median(lat) ?? "—"}${lat.length ? " s" : ""}</b>`;
   $("teleR").innerHTML = `<div class="lbl" style="margin-bottom:6px">Link</div>NET<b>${data.online === false ? "DOWN" : data.online ? "OK" : "—"}</b><br>BRAIN<b>${data.model ? (data.model.loaded ? "OK" : "SLEEP") : "—"}</b><br>MAIL<b>${dash(data.mail)}</b><br>TASKS<b>${(data.tasks || []).filter(t => t.status === "running").length}</b>`;
@@ -115,7 +120,7 @@ function drawSpark() {
 
 // ---- state: the reactor's glow, the voice wave and the words under the core ---------------
 const LOOK = {  // amp drives the core's pulse and the wave; colour tints the reactor
-  standby: [.05, "#2a8f99", "ALL SYSTEMS NOMINAL"], listening: [.5, "#3fd8e0", "GO AHEAD, SIR"],
+  standby: [.05, "#2a8f99", "ALL SYSTEMS NOMINAL"], listening: [.5, "#3fd8e0", "GO AHEAD"],
   thinking: [.18, "#7aa7ff", "WORKING ON IT"], speaking: [.8, "#e8fcff", "SPEAKING"], looking: [.3, "#ff4d5e", "LOOKING AT YOUR SCREEN"],
 };
 const look = () => LOOK[state] || LOOK.standby;
@@ -141,7 +146,7 @@ function clock() {
   $("clock").textContent = d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }).toUpperCase() +
     `  ·  ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const h = d.getHours();
-  $("greeting").textContent = `Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, sir.`;
+  $("greeting").textContent = `Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}, ${data.address || "sir"}.`;
   headline();
 }
 
@@ -150,10 +155,11 @@ const wave = $("wave"); let wctx, ww, wh, wt = 0, wlast = 0;
 const sizeWave = () => { const d = devicePixelRatio || 1; ww = wave.clientWidth; wh = 100; wave.width = ww * d; wave.height = wh * d; wctx = wave.getContext("2d"); wctx.scale(d, d); };
 sizeWave(); addEventListener("resize", sizeWave);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const waveGate = window.frameGate();
 function waveFrame(now) {
   requestAnimationFrame(waveFrame);
   const fps = data.covered ? 0 : state === "standby" ? config?.fps.standby ?? 5 : config?.fps.active ?? 30;
-  if (!fps || now - wlast < 1000 / fps - 1) return;  // 1 ms slack: frame timing jitters
+  if (!waveGate(now, fps)) return;
   wt += reduce ? 0 : Math.min((now - wlast) / 1000, .25) * 3.6; wlast = now;
   const [amp, color] = look(), N = 120;
   wctx.clearRect(0, 0, ww, wh);
@@ -166,49 +172,86 @@ function waveFrame(now) {
   wctx.globalAlpha = 1;
 }
 
-// ---- hologram (FR-15): the newest drawing, STAAD frame or whiteboard, for viewer_seconds ----
-let shownMtime = 0, dismissedMtime = 0, stopFrame = null;
+// ---- hologram (FR-15): the Earth view, or the whiteboard for viewer_seconds ----
+let shownMtime = 0, dismissedMtime = 0;
+let earthView = null;
+function earthPanel() {  // the Earth view takes the hologram panel while it is open
+  const e = data.earth, el = $("holo");
+  if (!e || !window.holoEarth) { if (earthView) { earthView.stop(); earthView = null; shownMtime = 0; } return false; }
+  if (!earthView) { $("holoArt").innerHTML = ""; earthView = window.holoEarth($("holoArt"), e); }
+  else earthView.update(e);
+  el.hidden = false; $("core").classList.add("away");
+  const c = e.center, w = e.weather, q = e.quakes || [];
+  $("holoName").textContent = c ? c.name : "EARTH";
+  $("holoKind").textContent = `EARTH · ${e.view === "satellite" ? "SATELLITE" : "GLOBE"}` +
+    (c ? ` · ${Math.abs(c.latitude).toFixed(2)}°${c.latitude >= 0 ? "N" : "S"} ${Math.abs(c.longitude).toFixed(2)}°${c.longitude >= 0 ? "E" : "W"}` : "");
+  $("holoCheck").textContent = [
+    w ? `${Math.round(w.now_c)}°C ${w.now} · high ${Math.round(w.max_c)}° low ${Math.round(w.min_c)}° · rain ${w.rain_chance_pct ?? "—"}%` : "",
+    q.length ? `${q.length} quakes M2.5+ in 30 days · strongest M${q[0].mag.toFixed(1)} ${q[0].place}` : (e.quakes ? "No recent quakes M2.5+ within 500 km" : ""),
+    "NASA Blue Marble · USGS · Open-Meteo"].filter(Boolean).join("  |  ");
+  return true;
+}
 function hologram() {
-  const c = data.latest_cad, el = $("holo");
-  if (c && state === "listening" && !c.called) dismissedMtime = c.mtime;  // waking Alfred clears it, unless he was asked to show it
+  if (earthPanel()) return;
+  const c = data.board, el = $("holo");
+  if (c && state === "listening") dismissedMtime = c.mtime;  // waking Alfred clears it
   const show = c && c.mtime > dismissedMtime && Date.now() / 1000 - c.mtime < config.viewer_seconds;
   el.hidden = !show; $("core").classList.toggle("away", !!show);
-  if (!show) { stopFrame?.(); stopFrame = null; shownMtime = 0; return; }
+  if (!show) { shownMtime = 0; return; }
   if (c.mtime === shownMtime) return;
-  shownMtime = c.mtime; stopFrame?.(); stopFrame = null;
+  shownMtime = c.mtime;
   $("holoName").textContent = c.name; const art = $("holoArt"); art.innerHTML = "";
-  if (c.kind === "board") {
-    $("holoKind").textContent = "WHITEBOARD";
-    art.innerHTML = `<div class="board">${c.lines.map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
-    $("holoCheck").textContent = "From Alfred's explanation";
-  } else if (c.kind === "drawing") {
-    if (c.model && window.holoModel) {  // beam or footing: a 3D model from the drawing's dimensions
-      $("holoKind").textContent = `3D ${c.model.kind.toUpperCase()} · AUTOCAD DRAWING`;
-      stopFrame = window.holoModel(art, c.model);
-    } else {
-      $("holoKind").textContent = "AUTOCAD DRAWING";
-      art.innerHTML = `<img alt="" src="${esc(c.url)}?t=${c.mtime}">`;
-    }
-    $("holoCheck").textContent = "Saved in CAD_Projects · verify against the codes before use";
-  } else {
-    const f = c.frame;
-    $("holoKind").textContent = `STAAD FRAME${f.case ? ` · LOAD CASE ${f.case}` : ""}`;
-    if (window.holoFrame) stopFrame = window.holoFrame(art, f);
-    $("holoCheck").textContent = f.sum_reactions_kn == null ? "Not analysed yet"
-      : `Σ reactions ${f.sum_reactions_kn} kN vs load ${f.applied_kn ?? "—"} kN · max moment ${f.max_moment_knm} kN·m (member ${f.max_moment_member}, white)`;
+  $("holoKind").textContent = "WHITEBOARD";
+  art.innerHTML = `<div class="board">${c.lines.map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
+  $("holoCheck").textContent = "From Alfred's explanation";
+}
+
+// ---- boot animation: a blue screen showing Alfred's real start-up steps (voice daemon "boot"
+// events) until he is ready, then each panel comes alive in turn, then the reactor ignites as he
+// says "All systems running".
+let bootFreeze = false, bootPhase = "", bootAt = 0;
+const STEP = 0.16;  // seconds between panels
+const BOOT_MIN_MS = 1500, BOOT_MAX_MS = 60000;  // never a flash; never stuck if the voice is down
+function boot() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return document.body.classList.remove("boot");
+  bootPhase = "screen"; bootAt = performance.now();
+}
+function bootTick() {  // on every telemetry update while the blue screen is up
+  if (bootPhase !== "screen") return;
+  const b = data.boot || {}, waited = performance.now() - bootAt;
+  if (b.step) $("bootLine").textContent = b.step.toUpperCase();
+  $("bootBar").style.width = `${Math.round(100 * (b.progress || 0.1))}%`;
+  if (waited > BOOT_MIN_MS && (b.progress >= 1 || waited > BOOT_MAX_MS)) bootPhase = "rise", bootRise();
+}
+function bootRise() {
+  $("boot").classList.add("out");
+  {
+    render(); bootFreeze = true;  // re-rendering would restart each panel's animation
+    const parts = [document.querySelector("header"), ...document.querySelectorAll("#left .p, #right .p, #bottom .p"), $("waveBox")];
+    parts.forEach((el, i) => { el.style.animationDelay = `${0.4 + i * STEP}s`; el.classList.add("rise"); });
+    const t = 0.4 + parts.length * STEP;
+    $("core").style.animationDelay = `${t}s`; $("core").classList.add("ignite");
+    setTimeout(() => {
+      document.body.classList.remove("boot"); bootFreeze = false; bootPhase = "";
+      for (const el of [...parts, $("core")]) { el.classList.remove("rise", "ignite"); el.style.animationDelay = ""; }
+      render();
+    }, (t + 1.9) * 1000);
   }
 }
 
 // ---- start --------------------------------------------------------------------------------
 fetch("config.json").then(r => r.json()).then(c => {
-  config = c; window.Reactor?.quality(c.quality); render(); applyState(); clock(); setInterval(clock, 1000);
+  config = c; window.Reactor?.quality(c.quality); render(); applyState(); clock(); setInterval(clock, 1000); boot();
   requestAnimationFrame(waveFrame);
+  const hands = new EventSource("hand");  // grabbing the globe or a hologram (voice_daemon/vision.py)
+  hands.onmessage = e => { window.handCtl = { ...JSON.parse(e.data), t: performance.now() }; };
   const source = new EventSource("events");
   source.onmessage = e => {
     data = JSON.parse(e.data);
     if (data.gpu) { gpuHistory.push(data.gpu.util); if (gpuHistory.length > 120) gpuHistory.shift(); }
     if (data.state && data.state !== state) state = data.state;
-    render(); applyState(); headline(); hologram();
+    window.earthFps = data.covered ? 0 : config.fps.active;
+    render(); applyState(); headline(); hologram(); bootTick();
   };
 });
 }

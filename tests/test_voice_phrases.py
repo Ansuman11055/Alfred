@@ -40,3 +40,19 @@ def test_close_it_closes_an_open_hologram_only():
     from voice_daemon import daemon as D
     assert D.HOLO_CLOSE.search("Close it.") and D.HOLO_CLOSE.search("Alfred, close the hologram")
     assert not D.HOLO_CLOSE.search("close the chrome tabs and open my mail and then the weather please")
+
+
+def test_stand_by_and_go_to_sleep_count_as_stand_down():
+    from voice_daemon import daemon as D
+    for said in ("Stand by.", "Standby.", "Stand by Alfred", "Alfred, standby", "Stand down, Alfred",
+                 "Down, Alfred.", "Go to sleep.", "Alfred, go to standby"):
+        assert D.STAND_DOWN.search(said), said
+    for said in ("Stand by me is a good song, play it", "Can you go to sleep mode settings in Windows and change it"):
+        assert not D.STAND_DOWN.search(said), said
+
+
+def test_focus_and_quiet_phrases():
+    from voice_daemon import daemon as D
+    assert D.FOCUS_ON.search("Focus mode") and D.FOCUS_ON.search("Alfred, do not disturb me")
+    assert D.QUIET_ON.search("quiet mode please") and D.QUIET_ON.search("Silent mode.")
+    assert not D.FOCUS_ON.search("can you explain how to focus on the design part of the essay")

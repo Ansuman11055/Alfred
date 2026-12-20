@@ -24,7 +24,7 @@ Tick each line as it works. If one fails, tell Claude the section and line; `%US
 - [ ] He never says "done" when nothing was done
 
 ## 3. Apps, files and PC
-- [ ] "Open Chrome" (asks the first time this session) / AutoCAD / the other allowed apps
+- [ ] "Open Chrome" (asks the first time this session) / VS Code / the other allowed apps
 - [ ] "Make a folder called Tiger on my desktop": asks, then creates it in the right place
 - [ ] "Delete the Tiger folder": opens it in Explorer first, asks, sends it to the Recycle Bin
 - [ ] Deleting something that does not exist: he says so instead of asking
@@ -33,9 +33,10 @@ Tick each line as it works. If one fails, tell Claude the section and line; `%US
 - [ ] Dictation: "Type: hello world" types into Notepad, and refuses inside a terminal
 - [ ] "Look at my screen, what's this?": asks, red EYE on HUD, describes the window
 
-## 4. AutoCAD
-- [ ] "Draw a beam/plan with …" draws in AutoCAD
-- [ ] A preview of the drawing shows on the HUD
+## 4. Gestures and Earth
+- [ ] "Gesture mode": the camera preview appears top right; it is off otherwise
+- [ ] Thumbs-up approves "open Chrome" (your face only)
+- [ ] "Show me the earth" opens the globe; "close it" closes it
 
 ## 5. Search and cloud
 - [ ] "Search …": a Google tab opens, answer comes with sources, HUD shows the heading
@@ -56,12 +57,11 @@ Tick each line as it works. If one fails, tell Claude the section and line; `%US
 - [ ] "Teach me …": asks what you know first; formulas show on the whiteboard
 - [ ] "Save a card: question? answer": HUD REVISION shows it
 - [ ] "Quiz me": asks, waits, checks your answer
-- [ ] "Moment of inertia of a 300 by 450 rectangle" / "weight of 8 bars of 16 mm" / "convert 25 kN to kgf": correct numbers
 
 ## 8. Memory
-- [ ] "Remember that I prefer M25 concrete" then later "What do you know about me?" lists it
-- [ ] "What did I ask you about shear yesterday?" recalls it
-- [ ] "Forget that I prefer M25": asks, then it is gone from the list
+- [ ] "Remember that I prefer green tea" then later "What do you know about me?" lists it
+- [ ] "What did I ask you about tides yesterday?" recalls it
+- [ ] "Forget that I prefer green tea": asks, then it is gone from the list
 
 ## 9. On his own (no wake needed)
 - [ ] Morning brief routine runs at its time

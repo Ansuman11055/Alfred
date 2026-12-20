@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from shared.schemas import cad, events, security, tutor
+from shared.schemas import events, security, tutor
 
 TS = (Path(__file__).parents[1] / "shared" / "schemas" / "types.ts").read_text(encoding="utf-8")
-MODELS = [obj for mod in (events, security, cad, tutor) for obj in vars(mod).values()
+MODELS = [obj for mod in (events, security, tutor) for obj in vars(mod).values()
           if isinstance(obj, type) and issubclass(obj, BaseModel) and obj is not BaseModel
           and obj.__module__ == mod.__name__]
 

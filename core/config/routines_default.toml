@@ -1,6 +1,6 @@
 # Alfred's routines (PRD FR-13). Copied to vault/routines.toml on first use; edit that copy.
 # Each routine is a list of steps. A step is either a tool call or a line for Alfred to say:
-#   { tool = "arrange_window", args = { title = "AutoCAD", layout = "left" } }
+#   { tool = "arrange_window", args = { title = "Word", layout = "left" } }
 #   { say = "Your desk is ready, sir." }
 # Add  stop_on_fail = true  to a step to stop the routine if that step fails or is denied.
 # Every step goes through the permission gateway, exactly as if you had asked for it.
@@ -15,10 +15,10 @@ steps = [
 ]
 
 [work_mode]
-description = "AutoCAD on the left half of the screen, STAAD on the right"
+description = "VS Code on the left half of the screen, the browser on the right"
 steps = [
-  { tool = "arrange_window", args = { title = "AutoCAD", layout = "left" } },
-  { tool = "arrange_window", args = { title = "STAAD", layout = "right" } },
+  { tool = "arrange_window", args = { title = "Visual Studio Code", layout = "left" } },
+  { tool = "arrange_window", args = { title = "Chrome", layout = "right" } },
   { say = "Your desk is set, sir." },
 ]
 

@@ -3,10 +3,10 @@ from core.tools.read_page import MAX_CHARS, page_text
 
 def test_page_text_keeps_the_article_and_drops_menus_and_scripts():
     html = """<html><head><style>p{}</style><script>alert(1)</script></head><body>
-      <nav>Home | About</nav><main><h1>IS 456 cover</h1><p>Nominal cover   is 25 mm.</p></main>
+      <nav>Home | About</nav><main><h1>Tea guide</h1><p>Steep it   for 3 minutes.</p></main>
       <footer>Copyright</footer></body></html>"""
     text = page_text(html)
-    assert text == "IS 456 cover\nNominal cover is 25 mm."
+    assert text == "Tea guide\nSteep it for 3 minutes."
 
 
 def test_page_text_is_capped():

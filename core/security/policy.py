@@ -23,7 +23,6 @@ class Profile:
     level: str
     allowed_dirs: tuple[Path, ...]
     allow_web_search: bool
-    allow_cad_mcp: bool
     allow_app_launch: bool
     allowed_apps: tuple[str, ...]  # lower-cased exe names
     require_confirm_on_write: bool
@@ -91,7 +90,6 @@ class Policy:
             level=level,
             allowed_dirs=tuple(expand(d) for d in p.get("allowed_dirs", [])),
             allow_web_search=bool(p.get("allow_web_search", False)),
-            allow_cad_mcp=bool(p.get("allow_cad_mcp", False)),
             allow_app_launch=bool(p.get("allow_app_launch", False)),
             allowed_apps=tuple(a.lower() for a in p.get("allowed_apps", [])),
             require_confirm_on_write=bool(p.get("require_confirm_on_write", False)),

@@ -19,9 +19,6 @@ KNOWN_APPS: dict[str, list[str]] = {
                   r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe"],
     "code.exe": [r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
                  r"%ProgramFiles%\Microsoft VS Code\Code.exe"],
-    # Versioned folders: wildcards, newest version wins.
-    "acad.exe": [r"%ProgramFiles%\Autodesk\AutoCAD *\acad.exe"],
-    "staadpro.exe": [r"%ProgramFiles%\Bentley\Engineering\STAAD.Pro *\STAAD\Bentley.Staad.exe"],
 }
 
 
@@ -75,12 +72,12 @@ class OpenAppTool(BaseTool):
                          f"{browser() or 'chrome.exe'} (the user's web browser, optionally with an http(s) URL; "
                          "use it for anything on the web unless the user names another browser), "
                          "brave.exe / chrome.exe (browsers by name), Code.exe (VS Code, optionally with a "
-                         "file or folder path), acad.exe (AutoCAD), StaadPro.exe (STAAD.Pro)."),
+                         "file or folder path)."),
             parameters={
                 "type": "object",
                 "properties": {
                     "app": {"type": "string",
-                            "enum": ["brave.exe", "chrome.exe", "Code.exe", "acad.exe", "StaadPro.exe"]},
+                            "enum": ["brave.exe", "chrome.exe", "Code.exe"]},
                     "target": {"type": "string",
                                "description": "Optional URL (browsers) or absolute path to open."},
                 },

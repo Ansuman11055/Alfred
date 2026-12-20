@@ -37,7 +37,7 @@ def lockfile():
 
 def vault():
     v = vault_dir()
-    missing = [d for d in ("voices", "models", "library/civil_codes") if not (v / d).is_dir()]
+    missing = [d for d in ("voices", "models", "library") if not (v / d).is_dir()]
     if missing:
         return False, f"missing in {v}: {missing} (run scripts/init_vault.ps1)"
     policy = tomllib.loads((v / "permissions.toml").read_text(encoding="utf-8"))

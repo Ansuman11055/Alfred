@@ -6,13 +6,13 @@
 #
 # Options:  -KeepOllama  keep the Ollama app, its models and settings (if you use it elsewhere)
 #           -KeepUv      keep the uv tool and its cache
-#           -DeleteMyFiles  also delete AlfredWorkspace / CAD_Projects when they contain files
+#           -DeleteMyFiles  also delete AlfredWorkspace when they contain files
 #                           (without it they are removed only if empty)
 #
 # Ledger (what was added, by phase):
 #   Phase 0  uv (winget astral-sh.uv) + user PATH entry; uv cache (AppData\Local\uv, Roaming\uv)
 #            <Alfred folder>\.uv-python (project Python 3.12); <Alfred folder>\alfred-root
-#            %USERPROFILE%\.openjarvis (vault); %USERPROFILE%\AlfredWorkspace, CAD_Projects
+#            %USERPROFILE%\.openjarvis (vault); %USERPROFILE%\AlfredWorkspace
 #            <Alfred folder>\OpenJarvis (clone + .venv + frontend node_modules); npx npm@11.21.3 cache
 #   Phase 1  Ollama (winget Ollama.Ollama) + PATH entry + Startup shortcut; ~\.ollama models;
 #            user env vars OLLAMA_NO_CLOUD, OLLAMA_KEEP_ALIVE; <Alfred folder>\alfred_prd_v3.md
@@ -29,7 +29,7 @@
 #            Saved PDFs in ~\AlfredWorkspace\Documents (your files, see -DeleteMyFiles)
 #            Voice ID: sherpa-onnx (inside .venv) and the speaker model + your voice print
 #            (vault\models\speaker), removed with the vault
-#            ezdxf + pywin32 (inside .venv); ~\CAD_Projects (Alfred's drawings, see -DeleteMyFiles)
+#            pywin32 (inside .venv)
 #            <Alfred folder>\voice-train (voice cloning + Piper training: its own .venv with CUDA PyTorch,
 #            Chatterbox model, generated clips); its downloads also sit in the uv/Hugging Face caches
 param([switch]$Remove, [switch]$KeepOllama, [switch]$KeepUv, [switch]$DeleteMyFiles,
@@ -101,11 +101,11 @@ Drop "$Base\OpenJarvis" 'OpenJarvis clone + .venv + web-chat packages'
 Drop "$Base\voice-train" 'voice cloning + Piper training: PyTorch, models, clips'
 Drop "$Base\wakeword-train" 'wake-word trainer: PyTorch, training data, generated clips'
 Drop "$Base\.uv-python" 'project Python 3.12'
+Drop "$Base\train" 'model retraining: PyTorch, Unsloth, Gemma 4 weights (hf), datasets, adapters'
 Drop "$Base\alfred_backlog.md" 'backlog of ideas written by Claude'
 Drop "$Base\alfred_prd_v3.md" 'PRD v3 written by Claude (your original PRD is kept)'
 Drop "$U\.openjarvis" 'vault: config, memory, audit, Google token, voices, logs'
 DropIfEmptyOr "$U\AlfredWorkspace"
-DropIfEmptyOr "$U\CAD_Projects"
 
 # 3. Downloaded speech models and caches.
 Write-Host "`n[models and caches]"

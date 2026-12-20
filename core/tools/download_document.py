@@ -108,7 +108,7 @@ class DownloadDocumentTool(BaseTool):
                          "a government site, and never pirated copies."),
             parameters={"type": "object", "required": ["url"], "properties": {
                 "url": {"type": "string", "description": "Direct http(s) link to the document."},
-                "name": {"type": "string", "description": "Optional file name, e.g. 'IS 456 2000'."}}},
+                "name": {"type": "string", "description": "Optional file name, e.g. 'Python tutorial'."}}},
             category="network",
             timeout_seconds=300,
         )

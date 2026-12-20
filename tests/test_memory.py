@@ -10,11 +10,11 @@ def f(text, t):
 def test_subject():
     assert subject("Current project code is site-12") == "current project code"
     assert subject("The user's site office is in Sundernagar.") == "site office"
-    assert subject("Uses M25 concrete and Fe500 steel") is None
+    assert subject("Uses a blue mug and a red pen") is None
 
 
 def test_newest_fact_per_subject_wins_and_others_stay():
-    facts = [f("current project code is site-a", 1), f("Uses M25 concrete", 2),
-             f("current project code is site-b", 3), f("lives in Mandi", 4)]
+    facts = [f("current project code is site-a", 1), f("Uses a standing desk", 2),
+             f("current project code is site-b", 3), f("lives in Perth", 4)]
     texts = [x.text for x in newest_per_subject(facts)]
-    assert texts == ["Uses M25 concrete", "current project code is site-b", "lives in Mandi"]
+    assert texts == ["Uses a standing desk", "current project code is site-b", "lives in Perth"]

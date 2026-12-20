@@ -5,7 +5,7 @@ from voice_daemon.stt import Transcriber
 
 def run(*segments, lang="en"):
     fake = NS(model=NS(transcribe=lambda *a, **k: (iter(segments), NS(language=lang))))
-    return Transcriber.__call__(fake, None)
+    return Transcriber._transcribe(fake, None, None)
 
 
 def test_drops_silence_and_known_inventions():

@@ -18,7 +18,7 @@ class FakeResponse:
 def test_stream_chat_forwards_text_and_parses_tool_calls(monkeypatch):
     lines = [{"message": {"content": "Let me "}}, {"message": {"content": "check."}},
              {"message": {"content": "", "tool_calls": [
-                 {"function": {"name": "web_search", "arguments": {"query": "Mandi weather"}}}]}},
+                 {"function": {"name": "web_search", "arguments": {"query": "Perth weather"}}}]}},
              {"done": True, "prompt_eval_count": 100, "eval_count": 7}]
     monkeypatch.setattr(agent.httpx, "stream",
                         lambda *a, **k: contextlib.nullcontext(FakeResponse(lines)))
@@ -27,7 +27,7 @@ def test_stream_chat_forwards_text_and_parses_tool_calls(monkeypatch):
     assert got == ["Let me ", "check."]
     assert out["content"] == "Let me check."
     assert out["tool_calls"] == [{"id": "call_0", "name": "web_search",
-                                  "arguments": '{"query": "Mandi weather"}'}]
+                                  "arguments": '{"query": "Perth weather"}'}]
     assert out["usage"]["total_tokens"] == 107
 
 

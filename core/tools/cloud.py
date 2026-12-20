@@ -79,15 +79,15 @@ class CheckAnswerTool(BaseTool):
         return ToolSpec(
             name="check_answer",
             description=("When the user says 'check that' / 'are you sure?': send the question and your "
-                         "last answer to a free cloud model to check the numbers, units and code clauses. "
+                         "last answer to a free cloud model to check the facts, numbers and units. "
                          "The user is asked first. Then say plainly whether it agreed and what differs."),
             parameters={"type": "object", "required": ["question", "answer"], "properties": {
                 "question": {"type": "string"}, "answer": {"type": "string"}}},
             category="network", timeout_seconds=300)
 
     def execute(self, **p: Any) -> ToolResult:
-        task = ("You are checking an engineering answer for a structural engineering student in India. "
-                "Check every number, unit, formula and code clause (IS 456, IS 875 etc.). Reply in at most "
+        task = ("You are checking an answer for a student. "
+                "Check every fact, number, unit and formula. Reply in at most "
                 "5 short lines: start with 'AGREES' or 'DISAGREES', then list only what is wrong and the "
                 "correct value. Do not repeat what is right.")
         try:

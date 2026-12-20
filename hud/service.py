@@ -6,6 +6,7 @@ It lives and dies with Alfred: the Edge window that draws the wallpaper is put i
 object that is killed the moment this process ends, however it ends (stop_alfred, the kill
 switch, a crash), and this process also exits if Alfred's server stays down for 30 s."""
 import asyncio
+import base64
 import contextlib
 import json
 import logging
@@ -36,7 +37,9 @@ PORT = 8770
 ALFRED_HEALTH = "http://127.0.0.1:8000/health"
 TITLE = "ALFRED OS"
 
-snapshot: dict = {"state": "standby", "wakes": 0, "latency": [], "agents_working": []}
+snapshot: dict = {"state": "standby", "wakes": 0, "latency": [], "agents_working": [], "camera": False}
+hand: dict = {"seq": 0, "msg": None}  # newest hand reading from the vision process (bus topic "gesture")
+cam: dict = {"seq": 0, "jpg": None}  # newest camera preview frame (bus topic "camera"), in memory only
 lock = threading.Lock()
 
 
@@ -71,11 +74,24 @@ async def follow_bus() -> None:
     while True:
         try:
             conn = await connect_bus()
-            await conn.send(json.dumps({"op": "sub", "topics": ["voice"]}))
+            await conn.send(json.dumps({"op": "sub", "topics": ["voice", "gesture", "camera"]}))
             async for raw in conn:
-                data = json.loads(raw).get("data") or {}
+                frame = json.loads(raw)
+                data = frame.get("data") or {}
+                if frame.get("topic") == "gesture":
+                    hand["msg"], hand["seq"] = data, hand["seq"] + 1
+                    continue
+                if frame.get("topic") == "camera":
+                    cam["jpg"], cam["seq"] = base64.b64decode(data.get("jpg", "")), cam["seq"] + 1
+                    continue
                 kind = data.get("event_type")
-                if kind == "state":
+                if kind == "camera":
+                    put("camera", bool(data.get("on")))
+                    if not data.get("on"):
+                        cam["jpg"] = None  # never show a stale picture
+                elif kind == "boot":  # start-up progress: the boot screen waits for progress 1
+                    put("boot", {"step": data.get("step"), "progress": data.get("progress")})
+                elif kind == "state":
                     put("state", str(data.get("state", "standby")).lower())
                 elif kind in ("wake", "double_clap"):
                     with lock:
@@ -111,17 +127,31 @@ async def events():
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
-@app.get("/cad/{name}")
-def cad_preview(name: str):
-    """Drawing previews for the CAD viewer: only .svg files directly inside ~/CAD_Projects."""
-    from fastapi import HTTPException
-    from fastapi.responses import FileResponse
+@app.get("/hand")
+async def hand_stream():
+    """Hand readings for grabbing the Earth view, sent as they arrive (~30 a
+    second) instead of with the once-a-second telemetry."""
+    async def stream():
+        seen = hand["seq"]
+        while True:
+            if hand["seq"] != seen and hand["msg"] is not None:
+                seen = hand["seq"]
+                yield f"data: {json.dumps(hand['msg'])}\n\n"
+            await asyncio.sleep(0.015)
+    return StreamingResponse(stream(), media_type="text/event-stream")
 
-    from cad import PROJECTS
-    path = (PROJECTS / name).resolve()
-    if path.suffix != ".svg" or path.parent != PROJECTS.resolve() or not path.is_file():
-        raise HTTPException(404)
-    return FileResponse(path, media_type="image/svg+xml")
+
+@app.get("/camera.mjpg")
+async def camera_stream():
+    """The camera preview as MJPEG (an <img> plays it). Frames only exist while the camera is on."""
+    async def stream():
+        seen = cam["seq"]
+        while True:
+            if cam["seq"] != seen and cam["jpg"]:
+                seen = cam["seq"]
+                yield b"--f\r\nContent-Type: image/jpeg\r\n\r\n" + cam["jpg"] + b"\r\n"
+            await asyncio.sleep(0.03)
+    return StreamingResponse(stream(), media_type="multipart/x-mixed-replace; boundary=f")
 
 
 app.mount("/", StaticFiles(directory=HERE / "web", html=True), name="web")
@@ -165,8 +195,7 @@ def show_wallpaper(job) -> subprocess.Popen:
         f"--user-data-dir={vault_dir() / 'hud' / 'edge-profile'}",
         "--edge-skip-compat-layer-relaunch",  # keep this process as the browser, so the job holds it
         "--no-first-run", "--hide-crash-restore-bubble", "--disable-sync", "--no-default-browser-check",
-        "--window-position=0,0", f"--window-size={w},{h}",
-        # behind the icons Edge would think it is hidden and stop animating
+        "--window-position=0,0", f"--window-size={w},{h}",        # behind the icons Edge would think it is hidden and stop animating
         "--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding"])
     handle = win32api.OpenProcess(win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE, False, edge.pid)

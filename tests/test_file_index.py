@@ -1,5 +1,4 @@
 import docx
-import ezdxf
 
 from shared import file_index as F
 
@@ -12,14 +11,11 @@ def build(tmp_path, monkeypatch):
     (docs / "site" / "node_modules").mkdir(parents=True)
     monkeypatch.setattr(F, "vault_dir", lambda: vault)
     (docs / "site" / "soil_report.txt").write_text(
-        "Borehole BH2. Safe bearing capacity (SBC) 180 kN/m2 at 1.5 m depth.", encoding="utf-8")
+        "Garden survey: the bearing capacity of the old shed floor (SBC) 180 kg at the back wall.", encoding="utf-8")
     d = docx.Document()
-    d.add_paragraph("Minutes: slab thickness agreed at 150 mm.")
+    d.add_paragraph("Minutes: launch date agreed for 15 March.")
     d.save(docs / "meeting.docx")
-    dxf = ezdxf.new()
-    dxf.layers.add("REBAR")
-    dxf.modelspace().add_text("FOOTING F1 1500x1500")
-    dxf.saveas(docs / "f1.dxf")
+    (docs / "plan.md").write_text("Trip plan: a long footpath walk by the lake.", encoding="utf-8")
     (docs / "site" / "node_modules" / "skip.txt").write_text("bearing", encoding="utf-8")
     (docs / ".env").write_text("SECRET bearing", encoding="utf-8")
     (docs / "api.key").write_text("bearing", encoding="utf-8")
@@ -32,8 +28,8 @@ def test_finds_by_content_and_skips_secrets(tmp_path, monkeypatch):
     hits = F.search("bearing capacity")
     assert [h["path"] for h in hits] == [str(docs / "site" / "soil_report.txt")]
     assert "[bearing]" in hits[0]["snippet"]
-    assert F.search("slab thickness", kind="word")[0]["path"].endswith("meeting.docx")
-    assert F.search("rebar footing")[0]["kind"] == "drawing"
+    assert F.search("launch date", kind="word")[0]["path"].endswith("meeting.docx")
+    assert F.search("footpath walk")[0]["kind"] == "text"
     assert F.search("SECRET") == []
     assert F.indexed(str(docs / "SITE" / "Soil_Report.txt"))  # Windows paths ignore case
     assert not F.indexed(str(docs / ".env"))
@@ -44,9 +40,9 @@ def test_rescan_reads_only_changes_and_drops_deleted(tmp_path, monkeypatch):
     F.scan(cfg, DENY)
     assert F.scan(cfg, DENY)["read"] == 0
     (docs / "meeting.docx").unlink()
-    (docs / "site" / "soil_report.txt").write_text("SBC revised to 200 kN/m2", encoding="utf-8")
+    (docs / "site" / "soil_report.txt").write_text("SBC revised to 200 kg", encoding="utf-8")
     assert F.scan(cfg, DENY) == {"read": 1, "dropped": 1, "files": 2}
-    assert F.search("slab") == []
+    assert F.search("launch") == []
     assert "200" in F.excerpt(F.indexed(str(docs / "site" / "soil_report.txt")), "SBC")
 
 

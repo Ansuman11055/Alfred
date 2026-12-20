@@ -6,7 +6,7 @@ from voice_daemon import daemon as D
 
 
 def test_background_phrases():
-    for said in ("Research IS 456 amendments and tell me when it's done", "make the calc report in the background",
+    for said in ("Research Python 3.14 changes and tell me when it's done", "make the trip report in the background",
                  "check my email, get back to me when it is done"):
         assert D.BACKGROUND.search(said), said
         assert "done" not in D.BACKGROUND.sub(" ", said) and "background" not in D.BACKGROUND.sub(" ", said)
@@ -15,7 +15,7 @@ def test_background_phrases():
 
 def test_task_store(tmp_path, monkeypatch):
     monkeypatch.setattr(tasks, "vault_dir", lambda: tmp_path)
-    tid = tasks.add("research shear")
+    tid = tasks.add("research tides")
     assert [t["id"] for t in tasks.running()] == [tid] and tasks.unannounced() == []
     tasks.finish(tid, "Found three sources.")
     assert tasks.running() == [] and tasks.unannounced()[0]["result"] == "Found three sources."
@@ -44,5 +44,5 @@ def test_background_request_is_routed_not_answered_inline():
     d.start_background = started.append
     d.reply = lambda text, turn: replied.append(text)
     d.turn_id = 0
-    d.act("Research IS 456 amendments and tell me when it's done", None)
-    assert started == ["Research IS 456 amendments"] and replied == []
+    d.act("Research Python 3.14 changes and tell me when it's done", None)
+    assert started == ["Research Python 3.14 changes"] and replied == []

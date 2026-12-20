@@ -15,7 +15,14 @@ def test_decide(said, verdict):
 
 
 def test_question_never_reads_a_url_or_long_path_aloud():
-    assert question("download_document", "https://www.bis.gov.in/a/b/IS456.pdf") == \
-        "Sir, may I download a document from bis.gov.in? Say approve or deny."
+    assert question("download_document", "https://www.example.org/a/b/Guide.pdf") == \
+        "Sir, may I download a document from example.org? Say approve or deny."
     assert "Recycle Bin" in question("delete_item", "folder C:/Users/A/AlfredWorkspace/old (3 files)")
     assert question("some_tool", "x").startswith("Sir, may I run some tool on x")
+
+
+def test_whisper_mishearings_of_approve_on_the_laptop_mic():
+    for heard in ("Proof.", "A proof.", "Prove.", "Approved."):
+        assert decide(heard) is True, heard
+    assert decide("Proof? No.") is False
+    assert decide("Open.") is None  # not clear enough: asks once more

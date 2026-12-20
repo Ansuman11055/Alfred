@@ -4,7 +4,7 @@ from voice_daemon import dictation as d
 def test_spoken_text():
     assert d.spoken_text("Type this: see you at five.") == "see you at five."
     assert d.spoken_text("Alfred, type hello world") == "hello world"
-    assert d.spoken_text("write down beam B2 needs 4T16") == "beam B2 needs 4T16"
+    assert d.spoken_text("write down buy milk and eggs") == "buy milk and eggs"
     assert d.spoken_text("What type of steel is Fe500?") is None
     assert d.spoken_text("type") is None
 

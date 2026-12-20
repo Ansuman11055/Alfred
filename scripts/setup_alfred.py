@@ -2,10 +2,13 @@
 
     uv run python scripts/setup_alfred.py           (everything)
     uv run python scripts/setup_alfred.py --voice   (only record voice clips, e.g. on another mic)
+    uv run python scripts/setup_alfred.py --face    (learn your face for thumbs-up approvals)
 
-1. Your city -> weather, morning brief, reminders and calendar use its location and time zone.
-2. Ten recordings of "Wake up, Alfred" -> voice ID, so only your voice wakes him and approves actions.
-3. A check of the models Alfred needs, with where to get any that are missing.
+1. About you -> your name, how Alfred addresses you, what you do and what you care about (USER.md),
+   your browser, his voice and the news topics in the morning brief.
+2. Your city -> weather, morning brief, reminders and calendar use its location and time zone.
+3. Ten recordings of "Wake up, Alfred" -> voice ID, so only your voice wakes him and approves actions.
+4. A check of the models Alfred needs, with where to get any that are missing.
 Everything is written to your vault (%USERPROFILE%\\.openjarvis), never to the repo.
 """
 import re
@@ -32,6 +35,58 @@ def ask(q: str, default: str = "") -> str:
     return a or default
 
 
+def set_block(name: str, body: str) -> None:
+    """Replace the [name] table of the vault's alfred.toml (settings() made sure it exists)."""
+    path = VAULT / "alfred.toml"
+    text = path.read_text(encoding="utf-8")
+    block = f"[{name}]\n{body}\n\n"
+    new, n = re.subn(rf"(?ms)^\[{name}\]\n.*?(?=^\[|\Z)", lambda _: block, text, count=1)
+    path.write_text(new if n else text.rstrip() + "\n\n" + block, encoding="utf-8")
+
+
+def q(text: str) -> str:
+    """A TOML string value."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def feed(topic: str) -> str:
+    from urllib.parse import quote_plus
+    return (f"    {{ label = {q(topic.capitalize())}, url = "
+            f"{q(f'https://news.google.com/rss/search?q={quote_plus(topic)}&hl=en&gl=US&ceid=US:en')} }},")
+
+
+def about_you() -> None:
+    s = settings()
+    user = s.get("user", {})
+    name = ask("Your first name", user.get("name", ""))
+    word = ask("How should Alfred address you? (sir, ma'am, boss, or your name)", user.get("address") or "sir")
+    set_block("user", f"name = {q(name)}\naddress = {q(word)}")
+    browser = ask("Your browser: brave, chrome, or Enter for Windows' default",
+                  s.get("apps", {}).get("browser", "").removesuffix(".exe"))
+    set_block("apps", f"browser = {q(browser.lower() + '.exe' if browser else '')}")
+    voice = s.get("voice", {})
+    engine = voice.get("engine", "piper")
+    if (VAULT / "voices" / "kokoro" / "kokoro-v1.0.onnx").exists():
+        engine = ask("Alfred's voice: piper (quick) or kokoro (more natural)", engine).lower()
+    set_block("voice", f"engine = {q(engine)}\nkokoro_voice = {q(voice.get('kokoro_voice', 'bm_george'))}\nwords = []")
+    topics = [t.strip() for t in ask("News topics for the morning brief, separated by commas (e.g. "
+                                     "technology, football)", "").split(",") if t.strip()]
+    if topics:
+        feeds = "\n".join([feed("world"), *(feed(t) for t in topics[:5])])
+        set_block("brief", f"feeds = [\n{feeds}\n]\nper_feed = 3")
+    md = VAULT / "USER.md"
+    if md.exists() and not ask(f"{md.name} already describes you. Write it again? y/n", "n").lower().startswith("y"):
+        return
+    work = ask("What do you do? (e.g. 'second-year physics student', 'nurse', 'web developer')", "")
+    likes = ask("What should Alfred help with most? (e.g. exams, coding, fitness, my small business)", "")
+    lines = [f"{name or 'The user'}: {work}." if work else f"{name or 'The user'}."]
+    if likes:
+        lines.append(f"\nFocus (help actively, bring up related deadlines and resources):\n- {likes}")
+    lines.append(f'\nAddress them as "{word}" now and then, never in every sentence.')
+    md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"  Saved to {md} (edit it any time; Alfred reads it on every reply).")
+
+
 def set_location() -> None:
     from core.tools.weather import locate
     current = settings()["location"]
@@ -44,13 +99,10 @@ def set_location() -> None:
             continue
         if loc and ask(f"  Found {loc['name']} ({loc['timezone']}). Use it? y/n", "y").lower().startswith("y"):
             break
-        print("  Try again, e.g. 'Mandi, Himachal Pradesh' or 'Springfield, Illinois'.")
-    path = VAULT / "alfred.toml"
-    block = (f'[location]\nname = "{loc["name"]}"\nlatitude = {loc["latitude"]}\n'
-             f'longitude = {loc["longitude"]}\ntimezone = "{loc["timezone"]}"\n')
-    text = path.read_text(encoding="utf-8")  # settings() above made sure it exists
-    path.write_text(re.sub(r"(?ms)^\[location\]\n.*?(?=^\[|\Z)", block + "\n", text, count=1), encoding="utf-8")
-    print(f"  Saved to {path}")
+        print("  Try again, e.g. 'Springfield, Illinois' or 'Perth, Australia'.")
+    set_block("location", f'name = {q(loc["name"])}\nlatitude = {loc["latitude"]}\n'
+                          f'longitude = {loc["longitude"]}\ntimezone = {q(loc["timezone"])}')
+    print(f"  Saved to {VAULT / 'alfred.toml'}")
 
 
 def record_voice() -> None:
@@ -87,10 +139,17 @@ def check_models() -> None:
 
 
 if __name__ == "__main__":
+    if "--face" in sys.argv:  # learn the face for gesture approvals
+        from voice_daemon.vision import enroll
+        input("Face ID: sit as you normally do, look at the screen, press Enter, then turn your head a little now and then...")
+        n = enroll()
+        print(f"  Saved {n} face prints." if n >= 10 else f"  Only {n} usable shots (need 10): better light, one face in view, and try again.")
+        sys.exit()
     if "--voice" in sys.argv:  # only (re)record voice ID clips, e.g. on a new microphone
         record_voice()
         sys.exit()
     print("Alfred setup. Press Enter to keep the value in [brackets].\n")
+    about_you()
     set_location()
     record_voice()
     check_models()

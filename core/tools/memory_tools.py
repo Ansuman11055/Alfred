@@ -57,7 +57,7 @@ class RecallTool(BaseTool):
     def spec(self) -> ToolSpec:
         return _spec("recall", "Search past conversations with the user ('what did we decide about the "
                      "footing last week?'). Returns dates, what they asked and what you said.",
-                     {"query": {"type": "string", "description": "Key words, e.g. 'footing M25'."}}, ["query"])
+                     {"query": {"type": "string", "description": "Key words, e.g. 'gym plan'."}}, ["query"])
 
     def execute(self, **p: Any) -> ToolResult:
         rows = recall(str(p.get("query") or ""))

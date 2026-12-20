@@ -1,4 +1,4 @@
-// Alfred HUD MK II: the 3D reactor at the centre, and the hologram of a STAAD frame.
+// Alfred HUD MK II: the 3D reactor at the centre.
 // app.js drives them: Reactor.set({amp, color, fps}) each time Alfred's state changes.
 {
 // 3D reactor core: metal housing, copper coils, glowing ring and core, with bloom.
@@ -66,14 +66,28 @@ const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(W,H),.8,.45,.82);comp.ad
 // motion: slow sway shows the depth; the core breathes with Alfred's voice
 const tint=new THREE.Color(),white=new THREE.Color('#ffffff');let t=0,lv=0;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const want={amp:.05,color:'#3fd8e0',fps:10};let last=0;
+// frameGate: draw at `fps` on average. Skipping whole screen refreshes only gives 165/2 = 82 fps
+// for 120 on a 165 Hz screen, so this keeps a due time and draws 2 of every 3 refreshes there.
+window.frameGate=()=>{let next=0;return(now,fps)=>{if(!fps||now<next-1)return false;const p=1000/fps;
+ next=now-next>p?now+p:next+p;return true}};
+// handDriver: turns hand readings (window.handCtl) into yaw/pitch/zoom for a 3D view. Grab and move
+// to turn, let go while moving to fling (it slows ~2 % a frame), grab again to catch; both hands
+// grabbing, apart/together = zoom. Moves under the dead zone are ignored (resting hands).
+window.handDriver=()=>{let prev=null,vy=0,vx=0,yaw=0,pitch=0,zoom=1,z0=null,zStart=1;
+ return now=>{const h=window.handCtl,fresh=h&&now-h.t<300,hs=fresh?h.hands||[]:[],g=hs.filter(x=>x.grab);
+  if(g.length===2&&h.zoom){if(z0===null){z0=h.zoom;zStart=zoom}zoom=Math.min(6,Math.max(.4,zStart*h.zoom/z0));prev=null;vx=vy=0}
+  else if(g.length===1){z0=null;const p=g[0];if(prev){let dx=p.x-prev.x,dy=p.y-prev.y;if(Math.abs(dx)<.002)dx=0;if(Math.abs(dy)<.002)dy=0;
+   vy=dx*Math.PI*2.5;vx=dy*Math.PI*2;yaw+=vy;pitch=Math.max(-1.2,Math.min(1.2,pitch+vx))}prev=p}
+  else{z0=null;prev=null;yaw+=vy;pitch=Math.max(-1.2,Math.min(1.2,pitch+vx));vy*=.98;vx*=.9}
+  return{yaw,pitch,zoom,active:g.length>0}}};
+const want={amp:.05,color:'#3fd8e0',fps:10},gate=frameGate();let last=0;
 // quality (config.json "quality", experimental): pixel_ratio = render sharpness (screen = 1,
 // default min(2, screen)); bloom_scale = glow resolution (1 = full). Leave it out to roll back.
 const quality=({pixel_ratio,bloom_scale=1}={})=>{const pr=pixel_ratio??Math.min(2,devicePixelRatio);
  R.setPixelRatio(pr);R.setSize(W,H,false);comp.setPixelRatio(pr);comp.setSize(W,H);bloom.setSize(W*pr*bloom_scale,H*pr*bloom_scale)};
 window.Reactor={set:o=>Object.assign(want,o),quality};
 const loop=now=>{requestAnimationFrame(loop);
- if(!want.fps||now-last<1000/want.fps-1)return;  // throttled on standby, stopped while the wallpaper is covered
+ if(!gate(now,want.fps))return;  // throttled on standby, stopped while the wallpaper is covered
  const dt=Math.min((now-last)/1000,.25);last=now;t+=still?0:dt;
  lv+=(want.amp*(.65+.35*Math.sin(t*9)*Math.sin(t*3.3))-lv)*Math.min(1,dt*9);
  tint.set(want.color);
@@ -87,62 +101,3 @@ const loop=now=>{requestAnimationFrame(loop);
  comp.render()};
 requestAnimationFrame(loop);
 }
-
-// Holograms: a teal wireframe that turns slowly over a glowing ring. holoScene draws any group;
-// holoFrame builds a STAAD frame, holoModel a beam or footing from the drawing's dimensions (mm).
-// Each returns a function that stops it.
-const holoScene=(box,g)=>{
- const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio));box.append(R.domElement);
- const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.01,1000);sc.add(g);
- const bb=new THREE.Box3().setFromObject(g),c=bb.getCenter(new THREE.Vector3()),r=bb.getBoundingSphere(new THREE.Sphere()).radius||1;
- g.position.sub(c);const pivot=new THREE.Group();sc.remove(g);pivot.add(g);sc.add(pivot);
- const ring=new THREE.RingGeometry(r*1.05,r*1.06,128);ring.rotateX(-Math.PI/2);
- const floor=new THREE.Mesh(ring,new THREE.MeshBasicMaterial({color:0x3fd8e0,transparent:true,opacity:.45,side:THREE.DoubleSide}));
- floor.position.y=bb.min.y-c.y;pivot.add(floor);
- cam.position.set(r*1.6,r*.9,r*2.2);cam.lookAt(0,0,0);
- const size=()=>{const w=box.clientWidth||1,h=box.clientHeight||1;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};
- size();const ro=new ResizeObserver(size);ro.observe(box);
- let on=true,a=0;const loop=()=>{if(!on)return;a+=.004;pivot.rotation.y=a;R.render(sc,cam);requestAnimationFrame(loop)};loop();
- return()=>{on=false;ro.disconnect();R.dispose();R.domElement.remove()};
-};
-const TEAL=0x3fd8e0,BAR=0x9ff6ff;
-const edgeBox=(g,w,h,d,x,y,z,op=.9,fill=.06)=>{const geo=new THREE.BoxGeometry(w,h,d);
- const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:TEAL,transparent:true,opacity:op}));
- const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:TEAL,transparent:true,opacity:fill,depthWrite:false}));
- for(const o of[e,m]){o.position.set(x,y,z);g.add(o)}};
-const bar=(g,len,dia,x,y,z,axis)=>{const geo=new THREE.CylinderGeometry(dia/2,dia/2,len,8);
- if(axis==='x')geo.rotateZ(Math.PI/2);else geo.rotateX(Math.PI/2);
- const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:BAR}));m.position.set(x,y,z);g.add(m)};
-const across=(width,edge,n)=>n<2?[0]:Array.from({length:n},(_,i)=>-width/2+edge+i*(width-2*edge)/(n-1));
-
-window.holoFrame=(box,f)=>{
- const g=new THREE.Group(),pts=Object.values(f.nodes),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
- const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),1),depth=span*.25;
- const line=(a,b,c,o)=>g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o})));
- const P=(n,z)=>{const[x,y]=f.nodes[n];return new THREE.Vector3(x,y,z)};
- for(const z of[-depth,0,depth])for(const[m,[a,b]]of Object.entries(f.members))  // shown two bays deep, so it reads as a building
-  line(P(a,z),P(b,z),+m===f.max_moment_member&&z===0?0xffffff:TEAL,z===0?1:.35);
- for(const n of Object.keys(f.nodes))line(P(n,-depth),P(n,depth),TEAL,.25);
- return holoScene(box,g);
-};
-
-window.holoModel=(box,m)=>{
- const g=new THREE.Group(),k=1/1000;  // mm -> m
- if(m.kind==='beam'){
-  const L=(m.span+m.support)*k,b=m.b*k,D=m.D*k,c=m.cover*k,[sd,sp]=[m.stirrup[0]*k,m.stirrup[1]*k];
-  edgeBox(g,L,D,b,0,0,0,.35,.05);
-  for(const s of[-1,1])edgeBox(g,m.support*k,D*1.6,b*1.2,s*(L-m.support*k)/2,-D*1.3,0,.6,.04);  // supports
-  for(const[[n,dia],sign]of[[m.bottom,-1],[m.top,1]]){const d=dia*k,edge=c+sd+d/2;
-   for(const z of across(b,edge,n))bar(g,L-2*c,d,0,sign*(D/2-edge),z,'x')}
-  for(let x=-L/2+m.support*k+.05;x<=L/2-m.support*k-.05;x+=sp){const geo=new THREE.EdgesGeometry(new THREE.BoxGeometry(.001,D-2*c,b-2*c));
-   const e=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:TEAL}));e.position.x=x;g.add(e)}
- }else if(m.kind==='footing'){
-  const L=m.L*k,B=m.B*k,D=m.D*k,c=m.cover*k,[dx,sx]=m.bars_x.map(v=>v*k),[dy,sy]=m.bars_y.map(v=>v*k);
-  edgeBox(g,L,D,B,0,0,0,.4,.05);
-  edgeBox(g,m.col_a*k,D*2.2,m.col_b*k,0,D*1.6,0,.8,.06);  // column stub
-  const nx=Math.floor((B-2*c)/sx)+1,ny=Math.floor((L-2*c)/sy)+1;
-  for(const z of across(B,c,nx))bar(g,L-2*c,dx,0,-D/2+c+dx/2,z,'x');
-  for(const x of across(L,c,ny))bar(g,B-2*c,dy,x,-D/2+c+dx+dy/2,0,'z');
- }
- return holoScene(box,g);
-};

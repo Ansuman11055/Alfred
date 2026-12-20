@@ -42,7 +42,7 @@ class GestureEvent(BaseModel):  # optional Phase 5
 
 
 class AgentStatusItem(BaseModel):
-    name: str  # "ALFRED", "AUTOCAD", "STAAD", "TUTOR", "SCOUT"
+    name: str  # "ALFRED", "MEMORY", "TUTOR", "SCOUT"
     role: str
     status: Literal["ONLINE", "WORKING", "NEEDS YOU", "STANDBY", "OFFLINE"]
     elapsed_label: str
@@ -71,7 +71,7 @@ class HudTelemetry(BaseModel):
 # Bus topics. The bus routes on topic only; payload validation is the receiver's job.
 Topic = Literal[
     "voice", "gesture", "telemetry", "permission.request", "permission.decision",
-    "activity", "whiteboard", "cad.artifact", "control",
+    "activity", "whiteboard", "control", "camera",
 ]
 
 

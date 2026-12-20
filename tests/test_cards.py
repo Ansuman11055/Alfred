@@ -12,7 +12,7 @@ def vault(tmp_path, monkeypatch):
 
 def test_card_is_due_then_scheduled_later():
     now = datetime.now(UTC)  # a new card is due at its creation time
-    cid = cards.add("IS 456 shear", "Max shear stress for M25?", "3.1 N/mm2 (Table 20)")
+    cid = cards.add("Physics", "Speed of light?", "3e8 m/s")
     assert [r[0] for r in cards.due(now + timedelta(seconds=1))] == [cid]
     nxt = cards.review(cid, "good", now + timedelta(seconds=1))
     assert nxt > now + timedelta(minutes=1) and cards.due_count(now + timedelta(seconds=2)) == 0

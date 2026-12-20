@@ -4,13 +4,14 @@ version = "0.1.0"
 description = "Alfred: local-first personal AI assistant on OpenJarvis"
 requires-python = ">=3.11,<3.13"
 dependencies = [
-    "ezdxf>=1.4.5",
     "fsrs>=6.3.4",
-    "openstaadpy",
+    "kokoro-onnx>=0.6.1",
+    "mediapipe>=1.5.0",
     "pydantic>=2.7",
     "pywin32>=312",
     "sherpa-onnx>=2.0.4",
     "websockets>=15.0.1",
+    "yt-dlp>=2026.12.12",
 ]
 
 [dependency-groups]
@@ -31,7 +32,6 @@ voice = [
     "piper-tts>=1.9.2",
     "sounddevice>=0.5.6",
 ]
-# voice / cad groups are added in the phase that first needs them.
 
 [tool.uv]
 default-groups = ["dev", "core", "voice"]
@@ -39,7 +39,6 @@ default-groups = ["dev", "core", "voice"]
 [tool.uv.sources]
 # Pinned on purpose: upgrading OpenJarvis means changing this rev and re-running the gates.
 openjarvis = { git = "https://github.com/open-jarvis/OpenJarvis.git", rev = "17e9a265e9d64273fcb1f17873fc70e032347472" }
-openstaadpy = { path = "C:/Program Files/Bentley/Engineering/STAAD.Pro 2026/STAAD/OpenSTAADPy/Setup/openstaadpy-26.0.1.14-py3-none-any.whl" }
 
 [build-system]
 requires = ["hatchling"]

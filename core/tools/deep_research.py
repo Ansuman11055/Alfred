@@ -36,8 +36,8 @@ class DeepResearchTool(BaseTool):
         return ToolSpec(
             name="deep_research",
             description=("Thorough, multi-source research with citations (You.com Research), for "
-                         "questions that need many sources or a comparison, e.g. 'compare IS 456 and "
-                         "Eurocode 2 on minimum shear steel'. Costs the user's You.com credit, so use "
+                         "questions that need many sources or a comparison, e.g. 'compare "
+                         "the best budget laptops'. Costs the user's You.com credit, so use "
                          "research for quick questions. effort: lite, standard (default) or deep."),
             parameters={"type": "object", "required": ["question"], "properties": {
                 "question": {"type": "string"},

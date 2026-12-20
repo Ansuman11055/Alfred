@@ -16,7 +16,7 @@ GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 
 def pick(results: list[dict], hints: list[str]) -> dict | None:
     """Best geocoding match: the first whose region/country contains every hint
-    ("Mandi, Himachal Pradesh" -> Mandi in Himachal, not Mandi in South Sudan)."""
+    ("Perth, Western Australia" -> Perth in Australia, not Perth in Scotland)."""
     for r in results:
         where = f"{r.get('admin1', '')} {r.get('admin2', '')} {r.get('country', '')}".lower()
         if all(h.lower() in where for h in hints):
@@ -50,7 +50,7 @@ class WeatherTool(BaseTool):
             parameters={"type": "object", "properties": {
                 "place": {"type": "string",
                           "description": "City, optionally with state or country, e.g. 'Delhi' "
-                                         "or 'Shimla, Himachal Pradesh'."}}},
+                                         "or 'Perth, Western Australia'."}}},
             category="digest",
             timeout_seconds=30,
         )

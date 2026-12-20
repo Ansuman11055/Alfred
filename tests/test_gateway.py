@@ -74,7 +74,7 @@ def test_rejected_approval_does_not_run(env):
     gw, _, approver, home, _ = env
     approver.answer = False
     res, ran = run(gw, "file_write", path=str(home / "AlfredWorkspace" / "a.txt"), content="x")
-    assert not ran and "did not approve" in res.content
+    assert not ran and "Nothing was done" in res.content
 
 
 @pytest.mark.parametrize("rel", [".env", "AlfredWorkspace/.env", "AlfredWorkspace/id_rsa",
@@ -135,7 +135,7 @@ def test_l3_reverts_to_l1_after_ttl(env):
     gw, policy, approver, _home, clock = env
     policy.set_level("L3", ttl_sec=60)
     assert policy.active().level == "L3"
-    run(gw, "web_search", query="IS 456")
+    run(gw, "web_search", query="Python")
     assert len(approver.asked) == 1  # L3 confirms every call
     clock.t += 61
     assert policy.active().level == "L1"
@@ -186,26 +186,16 @@ def test_weather_allowed_without_prompt_and_audited_with_place(env):
 
 def test_read_page_needs_a_web_address(env):
     gw, _, approver, _, _ = env
-    _res, ran = run(gw, "read_page", url="https://example.com/beam")
+    _res, ran = run(gw, "read_page", url="https://example.com/page")
     assert ran and not approver.asked
-    assert gw.audit.recent(1)[0][3] == "https://example.com/beam"
+    assert gw.audit.recent(1)[0][3] == "https://example.com/page"
     _res, ran = run(gw, "read_page", url="file:///C:/Users/x/secret.txt")
     assert not ran
 
 
-def test_cad_create_tools_run_without_prompt_and_need_cad_access(env, monkeypatch):
-    gw, _, approver, _, _ = env
-    _res, ran = run(gw, "cad_draw_beam", name="B1", span_m=5, width_mm=300, depth_mm=450)
-    assert ran and not approver.asked
-    assert gw.audit.recent(1)[0][3] == "B1"
-    monkeypatch.setattr("core.security.gateway.tool_kinds", lambda: {"acad_live": "write"})
-    _res, ran = run(gw, "acad_live")
-    assert approver.asked  # changing the open drawing always asks
-
-
 def test_download_document_always_asks(env):
     gw, _, approver, _, _ = env
-    run(gw, "download_document", url="https://bis.gov.in/IS456.pdf")
+    run(gw, "download_document", url="https://example.org/manual.pdf")
     assert approver.asked
 
 
@@ -322,7 +312,7 @@ def test_cards_never_ask(env):
 def test_clause_numbers_not_redacted_as_ip():
     import core.agent  # noqa: F401  (patches the scanner)
     from openjarvis.security.scanner import PIIScanner
-    out = PIIScanner().redact("IS 456 clause 26.5.1.6 and Table 19, cl. 40.2.1.1; server 10.0.0.1")
+    out = PIIScanner().redact("ISO 9001 clause 26.5.1.6 and Table 19, cl. 40.2.1.1; server 10.0.0.1")
     assert "26.5.1.6" in out and "40.2.1.1" in out and "10.0.0.1" not in out
 
 
@@ -352,13 +342,13 @@ def test_calendar_add_always_asks(env):
 
 def test_deep_research_always_asks_and_names_the_cost(env):
     gw, _, approver, _, _ = env
-    _, ran = run(gw, "deep_research", question="compare IS 456 and EC2 shear", effort="deep")
+    _, ran = run(gw, "deep_research", question="compare two laptops", effort="deep")
     assert ran and len(approver.asked) == 1
 
 
 def test_hud_tools_never_ask(env):
     gw, _, approver, _, _ = env
-    for tool, args in (("whiteboard", {"title": "Shear", "lines": ["τv = Vu/(b·d)"]}),
+    for tool, args in (("whiteboard", {"title": "Motion", "lines": ["v = u + a·t"]}),
                        ("save_pdf", {"title": "Notes", "text": "x"})):
         _, ran = run(gw, tool, **args)
         assert ran
@@ -401,9 +391,8 @@ def test_memory_forget_asks_recall_does_not(env):
 
 def test_batch1_rules(env):
     gw, _, approver, _, _ = env
-    for tool, args in (("eng_calc", {"kind": "rect", "b": 230, "d": 450}), ("day_review", {})):
-        _, ran = run(gw, tool, **args)
-        assert ran
+    _, ran = run(gw, "day_review")
+    assert ran
     assert approver.asked == []
     run(gw, "check_answer", question="q", answer="a")
     assert len(approver.asked) == 1  # leaves the PC: always asks
@@ -411,7 +400,7 @@ def test_batch1_rules(env):
 
 def test_show_plan_never_asks(env):
     gw, _, approver, _, _ = env
-    _, ran = run(gw, "show_plan", steps=["draw beam", "report", "PDF"])
+    _, ran = run(gw, "show_plan", steps=["research", "summary", "PDF"])
     assert ran and approver.asked == []
 
 
@@ -427,5 +416,26 @@ def test_steps_shown_once_a_request_has_two_actions(monkeypatch):
     call = lambda name, args: types.SimpleNamespace(name=name, arguments=args)  # noqa: E731
     ex.execute(call("mail_unread", "{}"))
     assert shown == []  # one action: nothing to show
-    ex.execute(call("weather", '{"place": "Mandi"}'))
-    assert shown[-1] == ("STEPS", ["1. mail unread", "2. weather · Mandi"])
+    ex.execute(call("weather", '{"place": "Perth"}'))
+    assert shown[-1] == ("STEPS", ["1. mail unread", "2. weather · Perth"])
+
+
+def test_play_youtube_asks_like_opening_the_browser(env, monkeypatch):
+    gw, policy, approver, _, _ = env
+    monkeypatch.setattr("core.tools.open_app.browser", lambda: "chrome.exe")
+    policy.set_level("L0")
+    _res, ran = run(gw, "play_youtube", query="lofi beats")
+    assert not ran
+    policy.set_level("L1")
+    _res, ran = run(gw, "play_youtube", query="lofi beats")
+    assert ran and len(approver.asked) == 1
+    _res, ran = run(gw, "play_youtube", query="another video")  # browser already approved this session
+    assert ran and len(approver.asked) == 1
+
+
+def test_plan_study_always_asks(env):
+    gw, policy, approver, _, _ = env
+    policy.set_level("L1")
+    for _ in range(2):
+        _res, ran = run(gw, "plan_study", exam="SA", exam_date="2027-01-10", topics=["Waves"])
+    assert ran and len(approver.asked) == 2

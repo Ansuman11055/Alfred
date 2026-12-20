@@ -7,7 +7,7 @@ from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 from shared import file_index
 
-KINDS = ["any", "pdf", "word", "text", "drawing", "staad", "other"]
+KINDS = ["any", "pdf", "word", "text", "other"]
 
 
 @ToolRegistry.register("find_files")
@@ -19,11 +19,11 @@ class FindFilesTool(BaseTool):
         return ToolSpec(
             name="find_files",
             description=("Find the user's files by name or by what is written inside them (PDFs, "
-                         "Word, text, DXF drawings, STAAD models) in Documents, Desktop, Downloads, "
-                         "CAD_Projects and AlfredWorkspace. Returns paths, dates and a matching "
+                         "Word, text) in Documents, Desktop, Downloads "
+                         "and AlfredWorkspace. Returns paths, dates and a matching "
                          "snippet. Then use file_excerpt to read what a file says."),
             parameters={"type": "object", "required": ["query"], "properties": {
-                "query": {"type": "string", "description": "Words to look for, e.g. 'soil report SBC'."},
+                "query": {"type": "string", "description": "Words to look for, e.g. 'electricity bill March'."},
                 "kind": {"type": "string", "enum": KINDS},
                 "newer_than_days": {"type": "number"}}},
             category="files", timeout_seconds=20)

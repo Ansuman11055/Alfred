@@ -23,7 +23,7 @@ def make(probs):
     d.vad, d.wake, d.state = VAD(probs), None, D.AssistantState.THINKING
     d.barge, d.recent, d.carry, d.turn_id = deque(maxlen=D.BARGE_WINDOW), deque(maxlen=8), "", 1
     d.history = [{"role": "user", "content": "Ask Gemini to write a PDF on"}]
-    d.speaker = type("S", (), {"stop": lambda self: None})()
+    d.speaker = type("S", (), {"stop": lambda self: None, "done_at": 0.0})()
     d.set_state = lambda s: setattr(d, "state", s)
     d.approval, d.sent, d.asked_mono = None, [], D.time.monotonic()  # just asked: a pause
     d.end_utterance = lambda: d.sent.append(len(d.utter))
@@ -75,3 +75,26 @@ def test_on_speakers_a_clap_interrupts_him_but_his_own_voice_does_not(monkeypatc
     assert d.state == D.AssistantState.SPEAKING
     d.on_frame(np.zeros(D.FRAME, np.int16))  # double clap
     assert d.state == D.AssistantState.LISTENING and d.turn_id == 2 and d.utter == []
+
+
+def test_on_speakers_his_echo_right_after_a_line_is_not_the_user(monkeypatch):
+    monkeypatch.setattr(D, "headphones_active", lambda: False)
+    d = make([0.9] * 10)
+    d.history = []
+    d.speaker.done_at = D.time.monotonic()  # he just finished a sentence; the room still rings
+    for _ in range(6):
+        d.on_frame(np.zeros(D.FRAME, np.int16))
+    assert d.state == D.AssistantState.THINKING and d.turn_id == 1  # not a barge-in
+    d.speaker.done_at -= D.ECHO_TAIL_S  # later, the same speech is the user
+    for _ in range(4):
+        d.on_frame(np.zeros(D.FRAME, np.int16))
+    assert d.turn_id == 2
+
+
+def test_listening_skips_his_echo_before_the_answer(monkeypatch):
+    monkeypatch.setattr(D, "headphones_active", lambda: False)
+    d = make([0.9] * 3)
+    d.state, d.utter, d.heard_speech = D.AssistantState.LISTENING, [], False
+    d.speaker.done_at = D.time.monotonic()
+    d.on_frame(np.zeros(D.FRAME, np.int16))
+    assert d.utter == [] and not d.heard_speech

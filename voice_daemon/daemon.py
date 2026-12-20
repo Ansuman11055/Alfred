@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import tomllib
 from collections import deque
@@ -36,10 +37,10 @@ from voice_daemon.approvals import decide, question
 from voice_daemon.away import summary as away_summary
 from voice_daemon.bus import BusClient
 from voice_daemon.clap import ClapDetector
-from voice_daemon.dictation import spoken_text, type_text
+from voice_daemon.dictation import EXACT, cleanup, spoken_text, type_text
 from voice_daemon.lines import say as phrase
 from voice_daemon.stt import Transcriber
-from voice_daemon import performance
+from voice_daemon import lecture, performance, quick
 from voice_daemon.tts import Speaker, chime, thinking
 from voice_daemon.voice_id import VoiceId
 
@@ -54,6 +55,7 @@ WAKE_COOLDOWN, KILL_THRESHOLD = 1.5, 0.6
 # Optional custom kill model; without it the spoken kill phrase is matched in the transcript.
 KILL_FILE = vault_dir() / "wakewords" / "shut_down_alfred.onnx"
 SPEECH_P, END_SILENCE_S, NO_SPEECH_S, MAX_UTTER_S = 0.5, 0.7, 6.0, 30.0
+EARLY_STT_S = 0.3  # transcribe after this much silence; used if the silence lasts END_SILENCE_S
 MIC_STALL_S = 2.0  # no frames for this long = the mic went away
 MIC_RETRY_S = 3.0
 FOLLOW_UP_S = 20.0  # after Alfred speaks, listen for a reply without the wake word
@@ -71,19 +73,38 @@ BACKGROUND = re.compile(r"[\s,.]*\b(?:(?:and\s+)?(?:in the background|tell me wh
                         r"(?:done|ready|finished)))\b[\s,.!]*", re.IGNORECASE)
 BG_NOTE = ("\n\n(Note from Alfred's system: this runs in the background. Do the whole job with your tools, "
            "then end with a 2-sentence summary of the result for Alfred to read out.)")
+# On speakers his last words still ring in the room (and the output buffer) after say() returns;
+# heard as speech they interrupted him and went to the brain as a request (2026-12-20 log).
+ECHO_TAIL_S = 0.8
 JOIN_S = 2.5  # speech this soon after a question was sent is its second half (a pause)
 STOP = re.compile(r"^\W*(alfred\W*)?(stop|cancel|never\s*mind|forget\s*(it|that)|that'?s\s*enough|hold\s*on)\b",
                   re.IGNORECASE)
-# "Close it" / "close the hologram" / "hide that view": only while a hologram is on the HUD.
+# "Close it" / "hide that view": only while the Earth view or the whiteboard is on the HUD.
+GESTURE_MODE = re.compile(r"^\W*(alfred\W*)?(gesture mode|gestures)(\s+(on|off))?\W*$", re.IGNORECASE)
+EARTH_SHOW = re.compile(r"^\W*(alfred\W*)?(please\W*)?(show( me)?|open|bring up|pull up|display)\s+(the\s+)?"
+                        r"(earth|globe|world)(\s+view)?(\W*alfred)?\W*$", re.IGNORECASE)
 HOLO_CLOSE = re.compile(r"^\W*(alfred\W*)?(please\W*)?(close|hide|dismiss|remove)\b.{0,30}$", re.IGNORECASE)
+# Focus: no check-ins or chatter for an hour. Quiet: replies go on the HUD instead of being spoken.
+# "Normal mode" ends both (and performance mode).
+FOCUS_ON = re.compile(r"^\W*(alfred\W*)?(focus mode|(do not|don'?t) disturb( me)?)\b.{0,20}$", re.IGNORECASE)
+QUIET_ON = re.compile(r"^\W*(alfred\W*)?(quiet|silent|text) mode\b.{0,20}$", re.IGNORECASE)
+FOCUS_S = 3600
 COMMAND_MAX_S = 8.0  # once woken: "Alfred, open Chrome" is heard whole on standby
 NAME = re.compile(r"\bal\s*fred\w*\b", re.IGNORECASE)
+# High-risk only because they open the browser or an app: a thumbs-up (with face ID) may approve
+# these; deleting, closing windows, looking at the screen or sending text off the PC stay voice-only.
+THUMBS_OK_HIGH = {"open_app", "play_youtube"}
+# After "ready": the HUD fades the blue screen (0.6 s), brings in the panels (~2 s) and flares the
+# reactor (~1 s in); the start-up line lands on that flare.
+BOOT_LINE_DELAY_S = 3.4
 WAKE_PHRASE = re.compile(r"\bwake\s*up\W*al\s*fred|\bal\s*fred\w*\W*wake\s*up\b", re.IGNORECASE)
 
 # Either word order: "Shut down, Alfred" / "Alfred, shut down".
 KILL = re.compile(r"\bshut\s*down[\s,]*alfred\b|\balfred[\s,]*shut\s*down\b", re.IGNORECASE)
 # "Stand down" alone also counts, but only as the whole utterance.
-STAND_DOWN = re.compile(r"\bstand\s*down[\s,]*alfred\b|\balfred[\s,]*stand\s*down\b|^\W*(stand\s*)?down\W*(alfred)?\W*$",
+# "Stand by" / "standby" / "go to sleep" too: the user says those as often as "stand down".
+STAND_DOWN = re.compile(r"\bstand\s*(down|by)[\s,]*alfred\b|\balfred[\s,]*(stand\s*(down|by)|go to (sleep|standby))\b|"
+                        r"^\W*(alfred\W*)?(stand\s*)?(down|by)\W*(alfred)?\W*$|^\W*(alfred\W*)?go to (sleep|standby)\W*(alfred)?\W*$",
                         re.IGNORECASE)
 # The wake word's tail often lands in the utterance; with a pause after it, that is all Whisper hears.
 WAKE_ECHO = re.compile(r"^\W*((hey|hi|okay|ok)?\W*jarvis|alfred\W*wake\s*up|wake\s*up\W*alfred)\W*", re.IGNORECASE)
@@ -125,13 +146,42 @@ def stop_everything(goodbye=None) -> None:
     os._exit(0)
 
 
-def hologram_open() -> bool:
-    """Is a drawing, frame or the whiteboard on the HUD right now (it shows for viewer_seconds)?"""
-    from hud.telemetry import latest_cad
+def earth_open() -> bool:
+    """Is the Earth view on the HUD? (Reads its state file; no tool imports on every utterance.)"""
     try:
-        c = latest_cad()
-    except Exception:  # noqa: BLE001 - no CAD folder etc.
+        return bool(json.loads((vault_dir() / "hud" / "earth.json").read_text(encoding="utf-8")).get("open"))
+    except (OSError, ValueError):
         return False
+
+
+def earth_reset() -> None:
+    """Start with the Earth view closed: it only opens when the user asks."""
+    path = vault_dir() / "hud" / "earth.json"
+    try:
+        s = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if s.get("open"):
+        s["open"] = False
+        path.write_text(json.dumps(s), encoding="utf-8")
+
+
+def earth_command(text: str) -> str | None:
+    """'Close it' / 'zoom in' / 'zoom out' while the Earth view is open; anything else goes on."""
+    if HOLO_CLOSE.search(text):
+        return "close"
+    t = text.lower()
+    if re.search(r"\bsatellite\b", t):
+        return "satellite"
+    if re.search(r"\b(globe|normal|hologram) view\b", t):
+        return "globe"
+    return "zoom_in" if re.search(r"\bzoom (in|closer)\b|\bcloser\b", t) else "zoom_out" if re.search(r"\bzoom (out|back)\b", t) else None
+
+
+def hologram_open() -> bool:
+    """Is the whiteboard on the HUD right now (it shows for viewer_seconds)?"""
+    from hud.telemetry import board
+    c = board()
     return c is not None and time.time() - c["mtime"] < 60
 
 
@@ -152,21 +202,32 @@ def after_name(text: str) -> str:
 
 
 class VoiceDaemon:
+    gestures: "queue.Queue | None" = None  # set in __init__; None in tests that skip it
     peak_p = peak_level = 0.0  # loudest speech score and level while listening (for the log)
+    recorder = None  # a lecture being recorded (voice_daemon/lecture.py)
+    focus_until = 0.0  # time.time() until which check-ins and chatter wait
+    quiet = False  # replies on the HUD instead of out loud
+    quiet_lines: list[str] = []
+    early = None  # one worker that transcribes during the end-of-speech silence
+    spec = None  # that early transcript (a Future), dropped if the user speaks again
     def __init__(self) -> None:
         started = Process().create_time()  # start-up timing, logged per stage
         lap = lambda what: log.info("start-up: %s at %.1f s", what, time.time() - started)
         lap("imports done")
         self.bus = BusClient()
+        self.boot("loading wake word", 0.25)
         # "Hey Jarvis" was dropped at the user's request; openWakeWord only runs a custom kill model.
         self.wake = (WakeModel(wakeword_models=[str(KILL_FILE)], inference_framework="onnx")
                      if KILL_FILE.exists() else None)
         self.kill_key = KILL_FILE.stem if KILL_FILE.exists() else None
         self.vad, self.clap = VAD(), ClapDetector()
         lap("wake word and VAD loaded")
+        self.boot("loading speech recognition", 0.5)
         self.stt = Transcriber()
+        self.early = ThreadPoolExecutor(1, thread_name_prefix="early-stt")
         self.is_user = VoiceId()
         lap("Whisper loaded and warmed up")
+        self.boot("warming up the voice", 0.75)
         self.speaker = Speaker()
         self.frames: queue.Queue[np.ndarray] = queue.Queue()
         self.state = AssistantState.STANDBY
@@ -177,6 +238,8 @@ class VoiceDaemon:
         self.checked_at = time.time()  # last proactive check-in
         self.cards_said_on = ""
         self.approval_bg = False  # the approval being asked belongs to a background task
+        self.vision, self.camera_on, self.gesture_mode = None, False, False  # gestures (voice_daemon/vision.py)
+        self.gestures: queue.Queue = queue.Queue()  # commands from the vision process, handled on the audio thread
         self.woken_once = False  # after the first "wake up, Alfred", the name alone wakes him
         self.carry = ""  # first half of a question cut off by a pause (see barge-in)
         self.barge = deque(maxlen=BARGE_WINDOW)  # recent frames: was it the user talking?
@@ -237,10 +300,22 @@ class VoiceDaemon:
         if not text:
             return True
         if self.t_ask is not None:  # first words of this reply
+            self.quiet_lines = []
             secs = time.perf_counter() - self.t_ask
             self.t_ask = None
             log.info("speaking %.2f s after the question was sent", secs)
             self.bus.publish("voice", {"event_type": "latency", "seconds": round(secs, 2)})  # for the HUD
+        # His reply can stream in while an approval question is open; spoken then, it talked over
+        # the question and was recorded as the answer (2026-12-20 log). Hold it until settled.
+        while self.approval is not None and turn == self.turn_id:
+            time.sleep(0.05)
+        if turn != self.turn_id:
+            return False
+        if self.quiet:  # written on the HUD instead of spoken
+            from core.tools import whiteboard
+            self.quiet_lines.append(text)
+            whiteboard.show("ALFRED", self.quiet_lines[-8:])
+            return turn == self.turn_id
         self.set_state(AssistantState.SPEAKING)
         ok = self.speaker.say(text) and turn == self.turn_id
         if ok:  # back to thinking between clauses: approvals are only asked while thinking
@@ -252,6 +327,7 @@ class VoiceDaemon:
         self.utter, self.heard_speech, self.silence_s = [], False, 0.0
         self.listen_started = time.monotonic()
         self.peak_p = self.peak_level = 0.0  # for the "no speech" log line
+        self.spec = None
         self.listen_limit = FOLLOW_UP_S if follow_up else NO_SPEECH_S
         self.vad.reset_states()
         self.set_state(AssistantState.LISTENING)
@@ -283,6 +359,9 @@ class VoiceDaemon:
             self.drain()
         self.listen()
 
+    def echoing(self) -> bool:
+        return time.monotonic() - self.speaker.done_at < ECHO_TAIL_S
+
     def drain(self) -> None:
         """Drop what the mic heard while he spoke on this thread, or it is taken as the reply."""
         while not self.frames.empty():
@@ -298,13 +377,14 @@ class VoiceDaemon:
     def end_utterance(self) -> None:
         audio = np.concatenate(self.utter).astype(np.float32) / 32768
         t0 = time.perf_counter()
-        text, lang = self.stt(audio)
+        spec, self.spec = self.spec, None
+        text, lang = spec.result() if spec is not None else self.stt(audio)  # early one: mostly done by now
         text = WAKE_ECHO.sub("", text)
         if self.carry:
             text, self.carry = f"{self.carry} {text}".strip(), ""
         self.emit(event_type="transcript", transcript=text, language=lang,
                   latency_ms=(time.perf_counter() - t0) * 1000)
-        log.info("heard (%s, %.2f s): %s", lang, time.perf_counter() - t0, text)
+        log.info("heard (%s, %.2f s%s): %s", lang, time.perf_counter() - t0, ", early" if spec else "", text)
         self.act(text, audio)
 
     def act(self, text: str, audio: np.ndarray) -> None:
@@ -312,8 +392,10 @@ class VoiceDaemon:
         if KILL.search(text):  # deterministic, upstream of the LLM
             self.hard_kill("regex")
         if self.approval is not None:  # only the user's own voice can approve
-            return self.answer_approval(text if self.is_user(audio) else "")
+            mine = self.is_user(audio)
+            return self.answer_approval(text if mine else "", unsure=not mine and decide(text) is not None)
         if (words := spoken_text(text)) is not None:  # "type this ...": straight into the focused app
+            words = cleanup(words, exact=bool(EXACT.match(text)))
             try:
                 app = type_text(words)
                 log.info("typed %d characters into %s", len(words), app)
@@ -333,15 +415,56 @@ class VoiceDaemon:
             self.speaker.say(phrase("stopped"))
             self.drain()
             return self.listen(follow_up=True)
+        if lecture.STOP.search(text) and self.recorder is not None:
+            self.stop_lecture()
+            return self.standby()
+        if lecture.START.search(text) and self.recorder is None:
+            self.recorder = lecture.Recorder()
+            log.info("recording a lecture to %s", self.recorder.path)
+            self.speaker.say(phrase("lecture_on"))
+            self.drain()
+            return self.standby()
+        if (m := GESTURE_MODE.search(text)):  # camera on for gestures until "gestures off"
+            self.gesture_mode = (m.group(4) or "on").lower() == "on"
+            self.speaker.say(phrase("gestures_on" if self.gesture_mode else "gestures_off"))
+            self.drain()
+            return self.listen(follow_up=True)
+        if FOCUS_ON.search(text):
+            self.focus_until = time.time() + FOCUS_S
+            log.info("focus mode for %d min", FOCUS_S // 60)
+            self.speaker.say(phrase("focus_on"))
+            return self.standby()
+        if QUIET_ON.search(text):
+            self.quiet = True
+            log.info("quiet mode")
+            self.speaker.say(phrase("quiet_on"))
+            return self.standby()
         if (perf := performance.wanted(text)) is not None:
+            if not perf:
+                self.quiet, self.focus_until = False, 0.0
             performance.set_mode(perf)
             self.speaker.say(phrase("perf_on" if perf else "perf_off"))
             self.drain()
             return self.standby()
+        if EARTH_SHOW.search(text):  # only ever opened on request
+            from core.tools.earth import EarthTool
+            EarthTool().execute(action="show")
+            log.info("earth opened by voice")
+            self.speaker.say(phrase("earth_on"))
+            self.drain()
+            return self.listen(follow_up=True)
+        if len(text.split()) <= 8 and earth_open() and (cmd := earth_command(text)):  # the Earth view on the HUD
+            from core.tools.earth import EarthTool
+            EarthTool().execute(action=cmd)
+            log.info("earth by voice: %s", cmd)
+            self.speaker.say(phrase("holo_closed") if cmd == "close" else {"zoom_in": "Closer, sir.", "zoom_out": "Further out, sir.",
+                             "satellite": "Satellite view, sir.", "globe": "Globe view, sir."}[cmd])
+            self.drain()
+            return self.listen(follow_up=True)
         if HOLO_CLOSE.search(text) and hologram_open():
-            from core.tools.whiteboard import HologramTool
-            HologramTool().execute(action="close")
-            log.info("hologram closed by voice")
+            from core.tools.whiteboard import close
+            close()
+            log.info("whiteboard closed by voice")
             self.speaker.say(phrase("holo_closed"))
             self.drain()
             return self.listen(follow_up=True)
@@ -349,6 +472,23 @@ class VoiceDaemon:
             self.emit(event_type="standby", trigger_source="regex")
             self.speaker.say(phrase("stand_down"))
             return self.standby()
+        if text and (yt := quick.youtube(text)) is not None:  # skip 30 seconds, captions...: no brain
+            log.info("youtube: %s", text)
+            if yt:
+                self.speaker.say(yt)
+            else:
+                chime()
+            return self.standby()
+        if text and quick.media(text):  # pause / play / next song: done, no reply needed
+            log.info("media key: %s", text)
+            chime()
+            return self.standby()
+        if text and (said := quick.answer(text, datetime.now(reminders.TZ))):  # time, date...: no brain needed
+            log.info("quick answer: %s", said)
+            self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": said}]
+            self.speaker.say(said)
+            self.drain()
+            return self.listen(follow_up=True)
         if not text:  # only the wake word, or noise: keep listening (times out to standby)
             return self.listen()
         self.turn_id += 1
@@ -356,6 +496,8 @@ class VoiceDaemon:
 
     # ---- the audio loop ------------------------------------------------------------
     def on_frame(self, f: np.ndarray) -> None:
+        if self.gestures is not None and not self.gestures.empty():
+            self.handle_gestures()
         if self.wake and self.wake.predict(f).get(self.kill_key, 0) > KILL_THRESHOLD:  # in any state
             return self.hard_kill("oww")
         if self.state == AssistantState.STANDBY:
@@ -372,9 +514,13 @@ class VoiceDaemon:
             # cancellation (speexdsp, measured) could not separate them: while he talks, only
             # headphones allow voice barge-in.
             headset = headphones_active()
-            user = p > SPEECH_P and (headset or self.state == AssistantState.THINKING)
+            echo = not headset and self.echoing()
+            user = p > SPEECH_P and (headset or (self.state == AssistantState.THINKING and not echo))
             # On speakers a double clap is the interrupt: sharp enough to stand out from his voice.
-            clapped = self.state == AssistantState.SPEAKING and not headset and self.clap.process(f)
+            # Not during an approval question: his voice set it off there, and cutting the question
+            # short gains nothing (the user can answer as soon as he stops).
+            clapped = (self.state == AssistantState.SPEAKING and not headset and self.approval is None
+                       and self.clap.process(f))
             self.barge.append(user)
             self.recent.append(f)
             if clapped:
@@ -397,12 +543,17 @@ class VoiceDaemon:
             return
 
         # LISTENING
+        if not self.heard_speech and self.echoing() and not headphones_active():
+            return  # his own echo, not the start of an answer
         self.utter.append(f)
         self.peak_p, self.peak_level = max(self.peak_p, p), max(self.peak_level, float(np.abs(f).max()))
         if p > SPEECH_P:
             self.heard_speech, self.silence_s = True, 0.0
+            self.spec = None  # still talking: an early transcript would miss the end
         elif self.heard_speech:
             self.silence_s += 0.08
+            if self.spec is None and self.early and self.silence_s >= EARLY_STT_S:
+                self.spec = self.early.submit(self.stt, np.concatenate(self.utter).astype(np.float32) / 32768)
         elapsed = time.monotonic() - self.listen_started
         if self.heard_speech and (self.silence_s >= END_SILENCE_S or elapsed > MAX_UTTER_S):
             self.end_utterance()
@@ -424,6 +575,7 @@ class VoiceDaemon:
         and, while on standby, say any reminder that is due."""
         while True:
             time.sleep(1)
+            self.update_camera()
             try:
                 if self.state == AssistantState.THINKING and self.approval is None:
                     asked = self.asked_utc.isoformat()
@@ -443,7 +595,7 @@ class VoiceDaemon:
                     if time.time() - self.checked_at > checkin.EVERY_S:
                         self.checked_at, last = time.time(), datetime.now(reminders.TZ) - timedelta(seconds=checkin.EVERY_S)
                         now = datetime.now(reminders.TZ)
-                        if not checkin.quiet(now):
+                        if not checkin.quiet(now) and time.time() > self.focus_until:
                             line, cards_said = checkin.gather(now, last, self.cards_said_on)
                             if cards_said:
                                 self.cards_said_on = f"{now:%Y-%m-%d}"
@@ -473,20 +625,91 @@ class VoiceDaemon:
         self.speaker.say(question(req.get("tool_name", ""), str(req.get("target_resource", ""))))
         self.listen()
 
-    def answer_approval(self, text: str) -> None:
+    def answer_approval(self, text: str, unsure: bool = False) -> None:
         verdict = decide(text)
         if verdict is None and not self.approval_retry:
             self.approval_retry = True
-            self.speaker.say(phrase("approve_again"))
+            self.speaker.say(phrase("voice_unsure" if unsure else "approve_again"))
             self.drain()
             return self.listen()
-        self.settle_approval(bool(verdict), text)
-        self.speaker.say(phrase("approved" if verdict else "denied"))
+        self.finish_approval(bool(verdict), text)
+
+    def finish_approval(self, verdict: bool, heard: str, line: str | None = None) -> None:
+        # Say the verdict first and settle last: settling releases the held reply, and if it
+        # started talking before this set THINKING, his own voice counted as the user's (it
+        # barged in and reopened YouTube, 2026-12-20 log).
+        self.speaker.say(line or phrase("approved" if verdict else "denied"))
         self.drain()
         if self.approval_bg:  # nobody is waiting on this conversation: back to standby
             self.approval_bg = False
+            self.settle_approval(verdict, heard)
             return self.standby()
         self.set_state(AssistantState.THINKING)  # the reply carries on once the tool has run
+        self.settle_approval(verdict, heard)
+
+    def gesture_approval(self, name: str, face: str) -> None:
+        """Thumbs down denies. Thumbs up approves only with the user's face alone in view, and
+        never a high-risk request (no liveness check: a photo could pass); no face = deny."""
+        if name == "thumb_down":
+            return self.finish_approval(False, "thumbs down")
+        req = self.approval.payload
+        if str(req.get("risk_level")) == "HIGH" and req.get("tool_name") not in THUMBS_OK_HIGH:
+            self.speaker.say(phrase("gesture_voice_only"))
+            self.drain()
+            return self.listen()
+        if face != "me":
+            return self.finish_approval(False, f"thumbs up, face {face}", phrase(f"face_{face}"))
+        self.finish_approval(True, "thumbs up, face recognised")
+
+    # ---- gestures (vision process) -------------------------------------------------------------
+    def start_vision(self) -> None:
+        """The vision process keeps its models loaded (4 s to load) and opens the camera only when
+        told. Skipped when the models aren't installed."""
+        from voice_daemon.vision import GESTURE_MODEL
+        if not GESTURE_MODEL.exists():
+            return
+        self.vision = subprocess.Popen(
+            [sys.executable, "-m", "voice_daemon.vision"], cwd=ROOT, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW)
+
+        def read() -> None:
+            for line in self.vision.stdout:
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if msg.get("type") == "command":
+                    self.gestures.put(msg)
+                elif msg.get("type") == "ready":
+                    log.info("gestures ready (face enrolled: %s)", msg.get("enrolled"))
+        threading.Thread(target=read, daemon=True).start()
+
+    def camera_wanted(self) -> bool:
+        return self.gesture_mode  # privacy: only when the user says "gesture mode on"
+
+    def update_camera(self) -> None:
+        want = self.vision is not None and self.vision.poll() is None and self.camera_wanted()
+        if want != self.camera_on:
+            try:
+                self.vision.stdin.write("on\n" if want else "off\n")
+                self.vision.stdin.flush()
+                self.camera_on = want
+                self.bus.publish("voice", {"event_type": "camera", "on": want})  # the HUD shows a badge
+                log.info("camera %s", "on" if want else "off")
+            except (OSError, AttributeError):
+                self.vision = None
+
+    def handle_gestures(self) -> None:
+        while not self.gestures.empty():
+            g = self.gestures.get_nowait()
+            log.info("gesture %s (face %s)", g["name"], g.get("face"))
+            if g["name"] in ("thumb_up", "thumb_down") and self.approval is not None:
+                self.gesture_approval(g["name"], g.get("face", "none"))
+            elif g["name"] == "open_palm" and self.state in (AssistantState.SPEAKING, AssistantState.THINKING):
+                self.turn_id += 1  # cancel the reply, like a clap
+                self.speaker.stop()
+                self.listen(follow_up=True)
 
     def settle_approval(self, approved: bool, heard: str) -> None:
         self.approvals.update_status(self.approval.id, STATUS_APPROVED if approved else STATUS_DENIED)
@@ -532,6 +755,13 @@ class VoiceDaemon:
 
     def bg_since(self, running: list[dict]) -> str:
         return datetime.fromtimestamp(min(t["started"] for t in running), UTC).isoformat()
+
+    def stop_lecture(self) -> None:
+        path, self.recorder = self.recorder.stop(), None
+        tid = tasks.add(f"lecture notes for {path.stem}")
+        log.info("lecture saved: %s; processing as task %s", path, tid)
+        lecture.start_processing(path, MODEL, tid)
+        self.speaker.say(phrase("lecture_off"))
 
     def say_line(self, text: str) -> None:
         """Say something unprompted from standby (check-ins, finished tasks)."""
@@ -581,7 +811,13 @@ class VoiceDaemon:
                 elif NAME.search(text) or "wake" in text.lower():  # near miss: log it to tune the pattern
                     log.info("wake phrase not matched: %r", text)
 
+    def boot(self, step: str, progress: float) -> None:
+        """Start-up progress for the HUD's boot screen, which stays up until progress is 1."""
+        self.bus.publish("voice", {"event_type": "boot", "step": step, "progress": progress})
+
     def run(self) -> None:
+        earth_reset()
+        self.start_vision()
         threading.Thread(target=hotkey_loop, daemon=True).start()
         threading.Thread(target=self.watch, daemon=True).start()
         self.standby()
@@ -604,14 +840,20 @@ class VoiceDaemon:
                          sd.query_devices(kind="input")["name"])
                 if not announced:  # once per start, not on every mic reconnect
                     announced = True
-                    threading.Thread(target=self.speaker.say, args=(phrase("online"),),
-                                     daemon=True).start()
+                    self.boot("all systems running", 1.0)
+
+                    def announce() -> None:  # timed to the HUD's reactor flaring up (boot animation)
+                        time.sleep(BOOT_LINE_DELAY_S)
+                        self.speaker.say("All systems running, sir.")
+                    threading.Thread(target=announce, daemon=True).start()
                 while True:
                     try:
                         frame = self.frames.get(timeout=MIC_STALL_S)
                     except queue.Empty:
                         log.warning("no audio for %.0f s (mic unplugged?); switching mics", MIC_STALL_S)
                         break
+                    if self.recorder and not self.recorder.write(frame):
+                        self.stop_lecture()  # 3 hours: stop by itself
                     self.on_frame(frame)
 
 

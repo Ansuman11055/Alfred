@@ -19,7 +19,7 @@ from shared.vault import vault_dir
 
 DEFAULT = Path(__file__).resolve().parents[1] / "core" / "config" / "file_index_default.toml"
 KINDS = {".pdf": "pdf", ".docx": "word", ".txt": "text", ".md": "text", ".csv": "text",
-         ".log": "text", ".dxf": "drawing", ".dwg": "drawing", ".std": "staad"}
+         ".log": "text"}
 MAX_READ_BYTES = 50 * 2**20  # bigger files: name only
 MAX_TEXT = 1_000_000  # characters kept per file
 PDF_PAGES = 200
@@ -59,16 +59,9 @@ def text_of(path: Path, kind: str) -> str:
         d = docx.Document(str(path))
         cells = (c.text for t in d.tables for r in t.rows for c in r.cells)
         return "\n".join([p.text for p in d.paragraphs] + list(cells))
-    if kind in ("text", "staad"):  # a STAAD .std is the model's plain-text input file
+    if kind == "text":
         with path.open(encoding="utf-8", errors="ignore") as f:
             return f.read(MAX_TEXT)
-    if kind == "drawing" and path.suffix.lower() == ".dxf":
-        import ezdxf
-        doc = ezdxf.readfile(str(path))
-        words = [layer.dxf.name for layer in doc.layers]
-        for e in doc.modelspace().query("TEXT MTEXT"):
-            words.append(e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text)
-        return "\n".join(words)
     return ""
 
 

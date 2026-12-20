@@ -12,7 +12,7 @@ class TutorCard(BaseModel):
     back: str
     topic: str
     due: datetime
-    source_citation: str | None = None  # e.g. "IS 456:2000 cl. 26.5.1.1"
+    source_citation: str | None = None  # e.g. "ISO 9001:2015 cl. 7.1.5.1"
 
 
 class ReviewLog(BaseModel):

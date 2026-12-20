@@ -1,15 +1,15 @@
 from core.tools.weather import pick
 
-MANDI_SS = {"name": "Mandi", "admin1": "Western Equatoria", "country": "South Sudan"}
-MANDI_HP = {"name": "Mandi", "admin1": "Himachal Pradesh", "admin2": "Mandi", "country": "India"}
+PERTH_UK = {"name": "Perth", "admin1": "Scotland", "country": "United Kingdom"}
+PERTH_AU = {"name": "Perth", "admin1": "Western Australia", "admin2": "Perth", "country": "Australia"}
 
 
 def test_pick_uses_region_hints():
-    assert pick([MANDI_SS, MANDI_HP], ["Himachal Pradesh"]) is MANDI_HP
-    assert pick([MANDI_SS, MANDI_HP], ["india"]) is MANDI_HP
+    assert pick([PERTH_UK, PERTH_AU], ["Western Australia"]) is PERTH_AU
+    assert pick([PERTH_UK, PERTH_AU], ["australia"]) is PERTH_AU
 
 
 def test_pick_falls_back_to_top_result_and_handles_none():
-    assert pick([MANDI_SS, MANDI_HP], []) is MANDI_SS
-    assert pick([MANDI_SS], ["Atlantis"]) is MANDI_SS
+    assert pick([PERTH_UK, PERTH_AU], []) is PERTH_UK
+    assert pick([PERTH_UK], ["Atlantis"]) is PERTH_UK
     assert pick([], []) is None

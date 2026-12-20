@@ -1,9 +1,11 @@
 """save_pdf: turn an answer (from Alfred or the cloud helper) into an A4 PDF in
 ~/AlfredWorkspace/Documents. Always a new file, never an overwrite, so it doesn't ask. Printed by
-Edge's engine, like the STAAD calc report (cad/staad/report.py)."""
+Edge's engine (headless, its own temporary profile)."""
 import html
 import re
+import subprocess
 import tempfile
+import winreg
 from pathlib import Path
 from typing import Any
 
@@ -11,8 +13,18 @@ from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
-from cad.staad.report import print_pdf
 from core.tools.download_document import free_file
+
+
+def print_pdf(html_path: Path, pdf_path: Path) -> None:
+    edge = winreg.QueryValue(winreg.HKEY_LOCAL_MACHINE,
+                             r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe")
+    with tempfile.TemporaryDirectory() as profile:  # its own profile: never touches the user's Edge
+        subprocess.run([edge, "--headless", "--edge-skip-compat-layer-relaunch", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--user-data-dir={profile}", f"--print-to-pdf={pdf_path}",
+                        html_path.as_uri()], check=True, timeout=90, capture_output=True)
+    if not pdf_path.exists():
+        raise RuntimeError("Edge did not write the PDF")
 
 FOLDER = Path.home() / "AlfredWorkspace" / "Documents"
 CSS = ("@page{size:A4;margin:18mm} body{font:11pt/1.5 'Segoe UI',sans-serif;color:#111} "

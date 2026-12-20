@@ -31,6 +31,20 @@ def settings() -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
+def address() -> str:
+    """How Alfred addresses the user ([user] address in alfred.toml): "sir" unless setup changed it."""
+    return settings().get("user", {}).get("address") or "sir"
+
+
+def use_address(text: str, word: str) -> str:
+    """Swap Alfred's built-in "sir" for the user's own address word, keeping a capital letter."""
+    import re
+    if word.lower() == "sir":
+        return text
+    return re.sub(r"\bsir\b", lambda m: word[0].upper() + word[1:] if m.group()[0] == "S" else word,
+                  text, flags=re.IGNORECASE)
+
+
 def tz_name() -> str:
     """The user's IANA time zone, e.g. "Asia/Kolkata" (setup finds it from the city)."""
     return settings().get("location", {}).get("timezone") or "UTC"

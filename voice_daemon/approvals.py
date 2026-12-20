@@ -12,11 +12,13 @@ PHRASES = {
     "close_window": "close {t}",
     "arrange_window": "rearrange {t}",
     "open_app": "open {t}",
+    "plan_study": "put {t}",
+    "play_youtube": "play {t}",
     "download_document": "download a document from {t}",
-    "acad_insert_drawing": "put {t} into your AutoCAD drawing",
-    "staad_build_frame": "build a new STAAD frame called {t}",
 }
-APPROVE = re.compile(r"^\W*(yes|yes please|yeah|ap+rou?v\w*|go ahead|do it|allow it|please do|"
+# "proof" / "a proof" / "prove": how Whisper hears "approve" on the laptop mic (2026-12-20 log).
+# Safe to accept: voice ID has already checked it is the user.
+APPROVE = re.compile(r"^\W*(yes|yes please|yeah|ap+rou?v\w*|(a\s*)?proo?f|prove[ds]?|go ahead|do it|allow it|please do|"
                      r"ok(ay)?|sure)\W*(sir|alfred)?\W*$", re.IGNORECASE)
 DENY = re.compile(r"\b(no|nope|deny|denied|don'?t|do not|cancel|stop|wait)\b", re.IGNORECASE)
 

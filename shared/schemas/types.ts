@@ -73,40 +73,12 @@ export interface HudTelemetry {
 
 export type Topic =
   | "voice" | "gesture" | "telemetry" | "permission.request" | "permission.decision"
-  | "activity" | "whiteboard" | "cad.artifact" | "control";
+  | "activity" | "whiteboard" | "control" | "camera";
 
 export interface BusMessage {
   topic: Topic;
   data: Record<string, unknown>;
   timestamp: string;
-}
-
-export interface CadAdapterManifest {
-  id: string;
-  display_name: string;
-  mode: string;
-  enabled: boolean;
-  executable_hint: string | null;
-  supported_outputs: string[];
-  module: string;
-  tools: Record<string, "read" | "create" | "write">;
-}
-
-export interface CadCommand {
-  adapter_id: string;
-  tool_name: string;
-  arguments: Record<string, unknown>;
-}
-
-export interface CadArtifactResult {
-  adapter_id: string;
-  success: boolean;
-  artifact_paths: string[];
-  preview_path: string | null;
-  preview_kind: "svg" | "staad_frame" | null;
-  verification: Record<string, unknown>;
-  disclaimer: string;
-  error: string | null;
 }
 
 export interface TutorCard {

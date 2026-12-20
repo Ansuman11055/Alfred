@@ -18,3 +18,8 @@ selling Alfred, in particular the model licenses.
 | Google News RSS | headlines | Google terms |
 
 Python package versions are pinned in `uv.lock`.
+
+## Earth view (HUD)
+- `hud/web/vendor/earth-blue-marble.jpg`: NASA Blue Marble imagery (NASA Earth Observatory, public domain), taken from the three-globe package examples (MIT, https://github.com/vasturiano/three-globe).
+- Earthquake data: U.S. Geological Survey Earthquake Hazards Program API (public domain).
+- Weather and place search: Open-Meteo (CC BY 4.0).

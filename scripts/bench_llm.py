@@ -24,7 +24,7 @@ from shared.vault import vault_dir
 
 OLLAMA = "http://127.0.0.1:11434"
 CONFIG = ROOT / "core" / "config" / "openjarvis.toml"
-VRAM_LIMIT_GB = 6.0  # leaves ~2 GB for AutoCAD / STAAD (PRD 2.2)
+VRAM_LIMIT_GB = 6.0  # leaves ~2 GB for other apps
 NUM_CTX = int(os.environ.get("JARVIS_NUM_CTX", "16384"))  # same context OpenJarvis requests
 WS = (Path.home() / "AlfredWorkspace").as_posix()
 
@@ -32,8 +32,8 @@ WS = (Path.home() / "AlfredWorkspace").as_posix()
 TOOL_TASKS = [
     ("Open Chrome for me.", "open_app", lambda a: a.get("app", "").lower() == "chrome.exe"),
     ("Please open VS Code.", "open_app", lambda a: a.get("app", "").lower() == "code.exe"),
-    ("Search the web for the latest amendment to IS 456.", "web_search",
-     lambda a: "456" in a.get("query", "")),
+    ("Search the web for the latest Python release.", "web_search",
+     lambda a: "python" in a.get("query", "").lower()),
     (f"Read the file {WS}/notes.txt", "file_read", lambda a: "notes.txt" in a.get("path", "")),
     ("क्रोम खोल दो", "open_app", lambda a: a.get("app", "").lower() == "chrome.exe"),
     (f"mere workspace wali file padh do: {WS}/notes.txt", "file_read",
@@ -46,9 +46,8 @@ TOOL_TASKS = [
 # (question, any of these lowercase words must appear in an English answer)
 HINDI_QA = [
     ("भारत की राजधानी क्या है?", ["delhi"]),
-    ("Beam mein bending moment kya hota hai? ek line mein batao", ["bend", "moment"]),
-    ("M25 concrete ki characteristic compressive strength kitni hoti hai?", ["25"]),
-    ("सीमेंट और कंक्रीट में क्या अंतर है?", ["cement"]),
+    ("Photosynthesis kya hota hai? ek line mein batao", ["light", "sun"]),
+    ("Ek saal mein kitne din hote hain?", ["365"]),
 ]
 
 

@@ -9,14 +9,14 @@ from shared.schemas import now_utc
 
 class TrustLevel(str, Enum):
     L0_SAFE_CHAT = "L0"
-    L1_ENGINEERING_SANDBOX = "L1"
+    L1_WORKSPACE_SANDBOX = "L1"
     L2_CONTROLLED_DESKTOP = "L2"
     L3_TEMPORARY_ADMIN = "L3"
 
 
 class PermissionRequest(BaseModel):
     request_id: str
-    agent_name: str  # "AUTOCAD", "STAAD", "FILE_OPS", "SCOUT"
+    agent_name: str  # "ALFRED", "FILE_OPS", "SCOUT"
     tool_name: str
     action_category: Literal["read", "write", "execute", "delete", "network"]
     risk_level: Literal["LOW", "MEDIUM", "HIGH"]

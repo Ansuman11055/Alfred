@@ -11,7 +11,7 @@ from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
-TITLE = {"type": "string", "description": "Part of the window title, e.g. 'AutoCAD' or 'Chrome'."}
+TITLE = {"type": "string", "description": "Part of the window title, e.g. 'Word' or 'Chrome'."}
 LAYOUTS = ("left", "right", "maximise", "minimise", "restore")
 DWMWA_CLOAKED = 14
 SHELL_WINDOWS = {"Program Manager", "Windows Input Experience"}
