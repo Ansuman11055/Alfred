@@ -27,6 +27,12 @@ MODELS = {  # what Alfred needs in the vault, and where it comes from
         "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alan/medium  (the .onnx and .onnx.json)"),
     "Speaker model (voice ID)": (VAULT / "models" / "speaker", "wespeaker_en_voxceleb_resnet34_LM.onnx",
         "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models"),
+    "Gestures (optional)": (VAULT / "models" / "gesture", "gesture_recognizer.task",
+        "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task"),
+    "Face detection (optional)": (VAULT / "models" / "face", "face_detection_yunet_2023mar.onnx",
+        "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet"),
+    "Face ID (optional)": (VAULT / "models" / "face", "face_recognition_sface_2021dec.onnx",
+        "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface"),
 }
 
 

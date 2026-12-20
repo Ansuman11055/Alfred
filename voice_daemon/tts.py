@@ -9,7 +9,9 @@ from piper_tts import PiperVoice, SynthesisConfig
 
 from shared.vault import address, use_address, vault_dir
 
-VOICE = vault_dir() / "voices" / "piper" / "alfred.onnx"  # fallback: en_GB-alan-medium.onnx
+PIPER = vault_dir() / "voices" / "piper"
+# The cloned Alfred voice if it is there, else any Piper voice (setup points buyers to en_GB-alan-medium).
+VOICE = PIPER / "alfred.onnx" if (PIPER / "alfred.onnx").exists() else next(PIPER.glob("*.onnx"), PIPER / "alfred.onnx")
 BLOCK = 1024  # frames per write; a stop request takes effect within ~50 ms
 # A human delivery (from a reel, 2026-12-20): a breath at each comma, a touch slower than Piper's
 # default. Not around "sir": "Done, sir." flows as one (the user found the beat there irritating).

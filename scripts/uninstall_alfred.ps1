@@ -30,6 +30,8 @@
 #            Voice ID: sherpa-onnx (inside .venv) and the speaker model + your voice print
 #            (vault\models\speaker), removed with the vault
 #            pywin32 (inside .venv)
+#            Gestures and face ID: mediapipe + opencv (inside .venv); gesture and face models and your
+#            face prints (vault\models\gesture, vault\models\face), removed with the vault
 #            <Alfred folder>\voice-train (voice cloning + Piper training: its own .venv with CUDA PyTorch,
 #            Chatterbox model, generated clips); its downloads also sit in the uv/Hugging Face caches
 param([switch]$Remove, [switch]$KeepOllama, [switch]$KeepUv, [switch]$DeleteMyFiles,
