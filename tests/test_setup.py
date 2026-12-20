@@ -25,7 +25,7 @@ def test_setup_rewrites_only_its_own_tables(tmp_path, monkeypatch):
     assert cfg["user"] == {"name": "Sam", "address": "ma'am"}
     assert [f["label"] for f in cfg["brief"]["feeds"]] == ["World", "Formula 1"]
     assert "formula+1" in cfg["brief"]["feeds"][1]["url"]
-    assert cfg["location"]["timezone"] and cfg["voice"]["engine"]  # untouched tables survive
+    assert cfg["location"]["timezone"] and cfg["voice"]["words"] == []  # untouched tables survive
 
 
 def test_address_word_replaces_sir():

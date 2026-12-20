@@ -73,8 +73,8 @@
 - **Efficient:** stops drawing when a full-screen app covers it. 120 fps, quality settings, kiosk window (no title bar or taskbar icon), offline 3D library.
 
 ## 10. Product and setup
-- **Install:** Windows 11 with an NVIDIA GPU; one-line install steps; `setup_alfred.py` asks your name, how Alfred addresses you, what you do, your browser, voice, news topics and city, then records voice ID and checks the models.
-- **Per-user settings** in the vault: name, address word, location, browser, voice, news, trust level. No personal data in the code.
+- **Install:** Windows 11 with an NVIDIA GPU; one-line install steps; `setup_alfred.py` asks your name, how Alfred addresses you, what you do, your browser, news topics and city, then records voice ID and checks the models.
+- **Per-user settings** in the vault: name, address word, location, browser, news, trust level. No personal data in the code.
 - **Autostart** at login and after sleep; restart always comes back in normal mode.
 - **Low memory:** about 2 GB in use and 2.9 GB reserved.
 - **Tests:** 228 automated tests. Proprietary licence, third-party notices.

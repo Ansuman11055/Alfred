@@ -1,5 +1,4 @@
-"""Alfred's voice: Piper (his cloned voice) or Kokoro (more natural, a little slower to start),
-chosen by [voice] engine in alfred.toml; on the CPU, interruptible mid-sentence (barge-in)."""
+"""Alfred's voice: Piper (his cloned voice), on the CPU, interruptible mid-sentence (barge-in)."""
 import re
 import threading
 import time
@@ -8,10 +7,9 @@ import numpy as np
 import sounddevice as sd
 from piper_tts import PiperVoice, SynthesisConfig
 
-from shared.vault import address, settings, use_address, vault_dir
+from shared.vault import address, use_address, vault_dir
 
 VOICE = vault_dir() / "voices" / "piper" / "alfred.onnx"  # fallback: en_GB-alan-medium.onnx
-KOKORO = vault_dir() / "voices" / "kokoro"
 BLOCK = 1024  # frames per write; a stop request takes effect within ~50 ms
 # A human delivery (from a reel, 2026-12-20): a breath at each comma, a touch slower than Piper's
 # default. Not around "sir": "Done, sir." flows as one (the user found the beat there irritating).
@@ -31,11 +29,6 @@ class Speaker:
 
     def __init__(self, voice_path=VOICE) -> None:
         self.voice = PiperVoice.load(str(voice_path))
-        cfg = settings().get("voice", {})
-        self.kokoro, self.kokoro_voice = None, cfg.get("kokoro_voice") or "bm_george"
-        if cfg.get("engine") == "kokoro" and (KOKORO / "kokoro-v1.0.onnx").exists():
-            from kokoro_onnx import Kokoro
-            self.kokoro = Kokoro(str(KOKORO / "kokoro-v1.0.onnx"), str(KOKORO / "voices-v1.0.bin"))
         self._stop = threading.Event()
         self._lock = threading.Lock()  # one voice at a time: "Approved, sir" and the reply take turns
         self._gen = 0  # bumped by stop(), so lines still waiting for their turn are dropped too
@@ -74,10 +67,6 @@ class Speaker:
 
     def _audio(self, words: str):
         """(int16 samples, sample rate) pieces of one phrase."""
-        if self.kokoro is not None:
-            s, sr = self.kokoro.create(words, voice=self.kokoro_voice, speed=0.95, lang="en-gb")
-            yield (np.clip(s, -1, 1) * 32767).astype(np.int16), sr
-            return
         for chunk in self.voice.synthesize(words, PACE):
             yield chunk.audio_int16_array, chunk.sample_rate
 

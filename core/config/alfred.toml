@@ -26,8 +26,4 @@ feeds = [
 per_feed = 3
 
 [voice]
-# Speech engine: "piper" (default; quick to start) or "kokoro" (more natural; ~0.5-1 s slower to
-# start; needs voices/kokoro in the vault). kokoro_voice: bm_george, bm_lewis, bm_daniel, bm_fable.
-engine = "piper"
-kokoro_voice = "bm_george"
 words = []

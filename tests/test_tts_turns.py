@@ -20,7 +20,7 @@ def test_two_lines_take_turns_and_stop_drops_waiting_lines(monkeypatch):
         def close(self): pass
     monkeypatch.setattr(tts.sd, "OutputStream", Stream)
     sp = object.__new__(tts.Speaker)
-    sp._stop, sp._lock, sp._gen, sp.kokoro = threading.Event(), threading.Lock(), 0, None
+    sp._stop, sp._lock, sp._gen = threading.Event(), threading.Lock(), 0
     chunk = types.SimpleNamespace(sample_rate=22050, audio_int16_array=np.zeros(tts.BLOCK * 5, np.int16))
     sp.voice = types.SimpleNamespace(synthesize=lambda text, cfg=None: [chunk])
     t = [threading.Thread(target=sp.say, args=(s,)) for s in ("Approved, sir.", "I have opened YouTube.")]

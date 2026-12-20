@@ -5,7 +5,7 @@
     uv run python scripts/setup_alfred.py --face    (learn your face for thumbs-up approvals)
 
 1. About you -> your name, how Alfred addresses you, what you do and what you care about (USER.md),
-   your browser, his voice and the news topics in the morning brief.
+   your browser and the news topics in the morning brief.
 2. Your city -> weather, morning brief, reminders and calendar use its location and time zone.
 3. Ten recordings of "Wake up, Alfred" -> voice ID, so only your voice wakes him and approves actions.
 4. A check of the models Alfred needs, with where to get any that are missing.
@@ -64,11 +64,6 @@ def about_you() -> None:
     browser = ask("Your browser: brave, chrome, or Enter for Windows' default",
                   s.get("apps", {}).get("browser", "").removesuffix(".exe"))
     set_block("apps", f"browser = {q(browser.lower() + '.exe' if browser else '')}")
-    voice = s.get("voice", {})
-    engine = voice.get("engine", "piper")
-    if (VAULT / "voices" / "kokoro" / "kokoro-v1.0.onnx").exists():
-        engine = ask("Alfred's voice: piper (quick) or kokoro (more natural)", engine).lower()
-    set_block("voice", f"engine = {q(engine)}\nkokoro_voice = {q(voice.get('kokoro_voice', 'bm_george'))}\nwords = []")
     topics = [t.strip() for t in ask("News topics for the morning brief, separated by commas (e.g. "
                                      "technology, football)", "").split(",") if t.strip()]
     if topics:
